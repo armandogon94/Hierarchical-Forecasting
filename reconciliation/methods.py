@@ -174,16 +174,10 @@ def make_reconciler(name: str, spec: HierarchySpec, s: sp.csr_matrix) -> Any:
     registry: dict[str, Any] = {
         "BottomUp": lambda: _BU("BottomUp", spec, sd),
         "MinTrace-ols": lambda: _MinT("MinT(ols)", spec, sd, method="ols"),
-        "MinTrace-wls_struct": lambda: _MinT(
-            "MinT(wls_struct)", spec, sd, method="wls_struct"
-        ),
+        "MinTrace-wls_struct": lambda: _MinT("MinT(wls_struct)", spec, sd, method="wls_struct"),
         "MinTrace-wls_var": lambda: _MinT("MinT(wls_var)", spec, sd, method="wls_var"),
-        "MinTrace-mint_shrink": lambda: _MinT(
-            "MinT(shrink)", spec, sd, method="mint_shrink"
-        ),
-        "TopDown": lambda: _TD(
-            "TopDown(fp)", spec, sd, method="forecast_proportions"
-        ),
+        "MinTrace-mint_shrink": lambda: _MinT("MinT(shrink)", spec, sd, method="mint_shrink"),
+        "TopDown": lambda: _TD("TopDown(fp)", spec, sd, method="forecast_proportions"),
         "MiddleOut": lambda: _MO(
             "MiddleOut",
             spec,

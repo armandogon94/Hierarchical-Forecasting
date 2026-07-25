@@ -17,9 +17,9 @@ from pathlib import Path
 # (packages-at-root house style), so first-party imports need the root added here.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from backtest.engine import COMPUTE_KEY, METRIC_KEY, _merge  # noqa: E402
-from cfg.schema import load_workflow  # noqa: E402
-from utils.runs import append_jsonl, read_jsonl  # noqa: E402
+from backtest.engine import COMPUTE_KEY, METRIC_KEY, _merge
+from cfg.schema import load_workflow
+from utils.runs import append_jsonl, read_jsonl
 
 
 def main(argv: list[str] | None = None) -> int:

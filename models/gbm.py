@@ -34,6 +34,29 @@ class LightGBMImportError(RuntimeError):
     """``import lightgbm`` failed, almost always the macOS libomp prerequisite."""
 
 
+class OpenMPConflictError(RuntimeError):
+    """torch is already loaded in this process, which makes LightGBM segfault.
+
+    MEASURED, 2026-07-25, this machine: torch 2.13.0 imported before lightgbm 4.7.0
+    turns ``lgb.train`` into SIGSEGV (exit 139) with no traceback at all -- two
+    ``libomp`` runtimes in one process. Detecting it here converts a silent crash
+    into a message that names the cause and the fix. ``docs/adr/0012``.
+    """
+
+
+def _assert_no_torch_loaded() -> None:
+    """Refuse to train if torch is in ``sys.modules``. One framework per process."""
+    if "torch" in sys.modules:
+        msg = (
+            "torch is already imported in this process, and LightGBM will SIGSEGV "
+            "(measured: exit 139, no traceback) because both link their own libomp.\n"
+            "Run the GBM stage in its own process: the deep-learning stage is "
+            "04_train_deep.py and must not share an interpreter with 03_train_gbm.py.\n"
+            "If you called utils.seeding.set_seed(..., include_torch=True), don't."
+        )
+        raise OpenMPConflictError(msg)
+
+
 def _import_lightgbm() -> Any:
     """Import LightGBM, converting the notorious macOS OSError into a fixable message.
 
@@ -105,6 +128,7 @@ class _LightGBMBase:
         if self._ctx is None:
             msg = f"{self._name}: bind_context() must be called before fit()"
             raise RuntimeError(msg)
+        _assert_no_torch_loaded()
         lgb = _import_lightgbm()
         from features.build import build_training_frame
 

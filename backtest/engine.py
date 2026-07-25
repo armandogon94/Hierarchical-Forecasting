@@ -187,9 +187,12 @@ def run(
     *,
     resume_from: Path | None = None,
     hp_files: list[str] | None = None,
+    needs_torch: bool = False,
 ) -> Path:
     """Run the full rolling-origin backtest for ``model_names``. Returns the run dir."""
-    set_seed(cfg.SEED)
+    # include_torch stays False: torch in this process makes LightGBM SIGSEGV.
+    # The deep stage opts in, in its own process. ADR 0012.
+    set_seed(cfg.SEED, include_torch=needs_torch)
     sha = git_sha()
     names = model_names or list(cfg.MODEL.NAMES)
 
@@ -337,6 +340,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-m", "--models", default=None, help="comma-separated model names")
     ap.add_argument("--resume", default=None, help="existing runs/run_N to resume")
     ap.add_argument(
+        "--needs-torch",
+        action="store_true",
+        help="seed torch too. ONLY for the neural stage: torch + LightGBM in one "
+        "process is a measured SIGSEGV (ADR 0012).",
+    )
+    ap.add_argument(
         "-p",
         "--hyperparameters",
         action="append",
@@ -355,6 +364,7 @@ def main(argv: list[str] | None = None) -> int:
         names,
         resume_from=Path(args.resume) if args.resume else None,
         hp_files=args.hyperparameters,
+        needs_torch=args.needs_torch,
     )
 
     rows = read_jsonl(run_dir / "metrics.jsonl")
