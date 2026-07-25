@@ -57,7 +57,11 @@ dependencies = [
     # NOTE: torch.nn.MultiheadAttention STALLS on MPS in 2.13.0 (verified). Use
     # torch.nn.functional.scaled_dot_product_attention instead.
     "torch>=2.13.0",
-    "pytorch-lightning>=2.6.5,<3",
+    # NOTE (ADR 0011): the brief pinned pytorch-lightning>=2.6.5, which is
+    # UNSATISFIABLE — neuralforecast 3.2.0 (the pinned version) caps
+    # pytorch-lightning<2.6.0. Measured `uv sync` failure, 2026-07-25. Relaxed
+    # to the range neuralforecast actually permits.
+    "pytorch-lightning>=2.4,<2.6",
     # ── Config, validation, logging, provenance ──────────────────────────────
     "pydantic>=2.9",                   # cfg/schema.py — a typo fails at LOAD, not hour 2
     "pyyaml>=6.0.2",

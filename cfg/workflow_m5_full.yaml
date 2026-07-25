@@ -1,0 +1,47 @@
+# Workflow wiring for the FULL M5 panel. Validated by cfg/schema.py at load time.
+# Numbers produced with DATASET: m5-full are the only ones allowed in a results table.
+
+DATA:
+  DATASET: m5-full
+  RAW_DIR: data/raw/m5
+  INTERIM_DIR: data/interim
+  PROCESSED_DIR: data/processed
+  SALES_FILE: sales_train_evaluation.csv        # d_1 .. d_1941
+  CALENDAR_FILE: calendar.csv                   # 1,969 days, d_1 .. d_1969
+  PRICES_FILE: sell_prices.csv
+  WEIGHTS_FILE: weights_evaluation.csv          # NOT weights_validation.csv -- AGENT-BRIEF §3.4
+  HOLDOUT_ACTUALS_FILE: sales_test_evaluation.csv   # d_1942 .. d_1969, the M5 private-LB target
+  N_TRAIN_DAYS: 1941
+  DUCKDB_MEMORY_LIMIT: 16GB
+  DUCKDB_TEMP_DIR: ./.duckdb_tmp
+
+HIERARCHY:
+  SPEC_FILE: cfg/hierarchy_m5.yaml
+  WEIGHT_WINDOW_DAYS: 28        # dollar sales over the LAST 28 TRAINING days (d_1914..d_1941)
+  WEIGHT_PARITY_ATOL: 1.0e-6    # AC #3
+
+BACKTEST:
+  HORIZON: 28
+  ROLLING_CUTOFFS: [1829, 1857, 1885, 1913]
+  HOLDOUT_CUTOFF: 1941          # train d_1..d_1941, test d_1942..d_1969
+  HOLDOUT_NAME: holdout
+  PER_MODEL_BUDGET_S: 1500      # 25 min hard per-stage cap (Appendix A5.1)
+
+MODEL:
+  NAMES: [AllZeros, Naive, SeasonalNaive]
+  ACCELERATOR: cpu              # ADR 0007 -- the PUBLISHED number is always CPU
+  AUTOETS_MAX_LEVEL: 12
+
+RECONCILIATION:
+  METHODS: [BottomUp, TopDown, MiddleOut, MinTrace-ols, MinTrace-wls_struct, MinTrace-wls_var]
+  COHERENCE_ATOL: 1.0e-6        # AC #9
+  MEMORY_CEILING_GB: 20.0       # AC #11
+  REDUCED_LEVELS: [1, 2, 3, 9]  # the 84-series fallback hierarchy for MinT(shrink)
+
+RESULTS:
+  RUNS_DIR: runs
+  REPORTS_DIR: reports
+  METRICS_FILE: reports/metrics.jsonl
+  SUSPICIOUS_WRMSSE_BELOW: 0.52 # §0 tripwire: below the M5 winner => assume a leak, not a win
+
+SEED: 1337

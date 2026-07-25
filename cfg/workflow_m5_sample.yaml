@@ -1,0 +1,51 @@
+# IDENTICAL SHAPE to workflow_m5_full.yaml, pointed at the committed <=1 MB sample.
+# This is what CI, `make all-sample` and the README quickstart run.
+#
+# Numbers produced from this config carry DATASET: m5-sample and are REFUSED by
+# scripts/check_results_table.py (AC #16). They exist to prove the pipeline runs,
+# never to make a claim.
+
+DATA:
+  DATASET: m5-sample
+  RAW_DIR: data/sample
+  INTERIM_DIR: data/sample
+  PROCESSED_DIR: data/sample
+  SALES_FILE: m5_sample.parquet
+  CALENDAR_FILE: m5_sample_calendar.parquet
+  PRICES_FILE: m5_sample_prices.parquet
+  WEIGHTS_FILE: m5_sample_weights.parquet
+  HOLDOUT_ACTUALS_FILE: null       # the sample carries its holdout inline
+  N_TRAIN_DAYS: 772                # 800 sampled days - 28 held out
+  DUCKDB_MEMORY_LIMIT: 2GB
+  DUCKDB_TEMP_DIR: ./.duckdb_tmp
+
+HIERARCHY:
+  SPEC_FILE: cfg/hierarchy_m5.yaml
+  WEIGHT_WINDOW_DAYS: 28
+  WEIGHT_PARITY_ATOL: 1.0e-6
+
+BACKTEST:
+  HORIZON: 28
+  ROLLING_CUTOFFS: [688, 716, 744, 772]
+  HOLDOUT_CUTOFF: 772
+  HOLDOUT_NAME: holdout
+  PER_MODEL_BUDGET_S: 60
+
+MODEL:
+  NAMES: [AllZeros, Naive, SeasonalNaive]
+  ACCELERATOR: cpu
+  AUTOETS_MAX_LEVEL: 9
+
+RECONCILIATION:
+  METHODS: [BottomUp, MinTrace-ols]
+  COHERENCE_ATOL: 1.0e-6
+  MEMORY_CEILING_GB: 20.0
+  REDUCED_LEVELS: [1, 2, 3, 9]
+
+RESULTS:
+  RUNS_DIR: runs
+  REPORTS_DIR: reports
+  METRICS_FILE: reports/metrics_sample.jsonl   # never reports/metrics.jsonl
+  SUSPICIOUS_WRMSSE_BELOW: 0.0                 # the tripwire is calibrated to the FULL panel only
+
+SEED: 1337
