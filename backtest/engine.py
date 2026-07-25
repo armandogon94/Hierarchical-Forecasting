@@ -1,0 +1,299 @@
+"""The rolling-origin driver: fold -> fit -> predict -> aggregate -> reconcile -> score.
+
+Restartable per fold: a fold whose ``done`` marker exists is skipped, so an
+interrupted run resumes instead of starting over (and a resumed run produces the same
+JSONL as a straight-through one -- ``tests/backtest/test_engine_restart.py``).
+
+**Two output files on purpose.**
+``reports/metrics.jsonl`` carries only the DETERMINISTIC payload -- scores, counts,
+provenance -- so two runs at seed 1337 on one commit produce byte-identical output
+(AC #18). ``reports/compute.jsonl`` carries wall times and peak RSS, which are
+physically not reproducible byte-for-byte. Splitting them is how both guarantees can
+be true at once; pretending a timing is deterministic would make AC #18 a lie.
+See docs/adr/0009.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import scipy.sparse as sp
+from numpy.typing import NDArray
+
+from cfg.schema import WorkflowConfig, load_workflow
+from datasets.folds import Fold, RollingOrigin, assert_no_overlap
+from hierarchy.build import build_all
+from hierarchy.spec import HierarchySpec
+from hierarchy.weights import load_weights
+from models.protocols import Forecaster
+from models.registry import create_model
+from utils.logging import configure_logging, get_logger
+from utils.resources import ResourceMonitor
+from utils.run_meta import build_run_meta, git_sha, write_run_meta
+from utils.runs import append_jsonl, create_run, read_jsonl
+from utils.seeding import set_seed
+
+log = get_logger(__name__)
+
+# Importing these modules is what populates the registry. Explicit, so the failure
+# mode is an unused-import lint rather than a silently empty registry.
+import models.baselines  # noqa: F401,E402  -- registry side-effect import
+
+
+class BudgetExceededError(RuntimeError):
+    """A model blew its per-model wall-clock budget from ``cfg.BACKTEST.PER_MODEL_BUDGET_S``."""
+
+
+def metric_rows(
+    *,
+    model: str,
+    reconciler: str,
+    fold: Fold,
+    result: Any,
+    cfg: WorkflowConfig,
+    device: str,
+    coverage: str,
+    sha: str,
+) -> list[dict[str, Any]]:
+    """One deterministic JSONL row per level, plus the fold headline on each row."""
+    rows: list[dict[str, Any]] = []
+    for r in result.as_rows():
+        rows.append(
+            {
+                "model": model,
+                "reconciler": reconciler,
+                "fold": fold.name,
+                "is_holdout": fold.is_holdout,
+                "train_end": fold.train_end,
+                "horizon": fold.horizon,
+                "level": r["level"],
+                "rmsse": round(float(r["rmsse"]), 9),
+                "wrmsse": round(float(result.wrmsse), 9),
+                "n_series": int(r["n_series"]),
+                "n_series_excluded": int(r["n_series_excluded"]),
+                "weight_covered": round(float(r["weight_covered"]), 9),
+                "coverage": coverage,
+                "dataset": cfg.DATA.DATASET,
+                "seed": cfg.SEED,
+                "device": device,
+                "git_sha": sha,
+            }
+        )
+    return rows
+
+
+def compute_row(
+    *,
+    model: str,
+    fold: Fold,
+    fit_s: float,
+    predict_s: float,
+    peak_rss_gb: float,
+    device: str,
+    cfg: WorkflowConfig,
+    sha: str,
+) -> dict[str, Any]:
+    """The non-deterministic companion row: timings, memory, timestamp."""
+    n_bottom = 30_490
+    return {
+        "model": model,
+        "fold": fold.name,
+        "fit_s": round(fit_s, 3),
+        "predict_s": round(predict_s, 3),
+        "peak_rss_gb": round(peak_rss_gb, 3),
+        "ms_per_series": round(1000.0 * (fit_s + predict_s) / n_bottom, 4),
+        "device": device,
+        "dataset": cfg.DATA.DATASET,
+        "usd": 0.0,
+        "git_sha": sha,
+        "utc_ts": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+
+
+def run_model_on_fold(
+    model: Forecaster,
+    ctx: Any,
+    fold: Fold,
+    budget_s: int,
+) -> tuple[NDArray[np.float64], float, float, float]:
+    """Fit and predict one model on one fold. Returns bottom forecasts and measurements."""
+    with ResourceMonitor() as rm:
+        import time
+
+        t0 = time.perf_counter()
+        model.fit(ctx.y_train_bottom, fold.train_end)
+        fit_s = time.perf_counter() - t0
+
+        t1 = time.perf_counter()
+        yhat_bottom = model.predict(fold.horizon)
+        predict_s = time.perf_counter() - t1
+
+    total = fit_s + predict_s
+    if total > budget_s:
+        msg = (
+            f"{model.name} on {fold.name} took {total:.1f} s, budget is {budget_s} s. "
+            "Cut its coverage and say so in the table rather than letting it run."
+        )
+        raise BudgetExceededError(msg)
+
+    if yhat_bottom.shape != (ctx.spec.n_bottom, fold.horizon):
+        msg = (
+            f"{model.name} returned {yhat_bottom.shape}, "
+            f"expected {(ctx.spec.n_bottom, fold.horizon)}"
+        )
+        raise ValueError(msg)
+    return yhat_bottom, fit_s, predict_s, rm.peak_rss_gb
+
+
+def run(
+    cfg: WorkflowConfig,
+    config_path: str,
+    model_names: list[str] | None = None,
+    *,
+    resume_from: Path | None = None,
+) -> Path:
+    """Run the full rolling-origin backtest for ``model_names``. Returns the run dir."""
+    set_seed(cfg.SEED)
+    sha = git_sha()
+    names = model_names or list(cfg.MODEL.NAMES)
+
+    spec: HierarchySpec
+    s: sp.csr_matrix
+    weights_path = Path(cfg.DATA.PROCESSED_DIR) / "weights.parquet"
+    spec, s, _report = build_all(config_path)
+    weights = load_weights(weights_path)
+
+    origin = RollingOrigin.from_config(cfg)
+    folds = origin.folds()
+    assert_no_overlap(folds)
+
+    run_dir = resume_from or create_run(cfg.RESULTS.RUNS_DIR, origin.names())
+    write_run_meta(
+        run_dir / "run_meta.json",
+        build_run_meta(
+            config=cfg.model_dump(mode="json"),
+            config_path=config_path,
+            seed=cfg.SEED,
+            accelerator=cfg.MODEL.ACCELERATOR,
+            stage="backtest",
+        ),
+    )
+
+    metrics_path = run_dir / "metrics.jsonl"
+    compute_path = run_dir / "compute.jsonl"
+
+    for fold in folds:
+        marker = run_dir / fold.name / "done.json"
+        if marker.exists():
+            log.info("engine.fold_skip", fold=fold.name, reason="already complete")
+            continue
+
+        from backtest.scoring import build_context
+
+        log.info("engine.fold_start", fold=fold.name, train_end=fold.train_end)
+        ctx = build_context(cfg, spec, s, weights, fold)
+        log.info("engine.context", fold=fold.name, n_usable=ctx.n_usable, n_series=spec.n_series)
+
+        fold_metrics: list[dict[str, Any]] = []
+        fold_compute: list[dict[str, Any]] = []
+
+        for name in names:
+            model = create_model(name, hp={}, seed=cfg.SEED)
+            yhat_bottom, fit_s, predict_s, rss = run_model_on_fold(
+                model, ctx, fold, cfg.BACKTEST.PER_MODEL_BUDGET_S
+            )
+            yhat_all = s.astype(np.float64) @ yhat_bottom
+            result = ctx.score(yhat_all)
+
+            log.info(
+                "engine.scored",
+                fold=fold.name,
+                model=model.name,
+                wrmsse=round(result.wrmsse, 6),
+                fit_s=round(fit_s, 2),
+            )
+            fold_metrics.extend(
+                metric_rows(
+                    model=model.name,
+                    reconciler="none",
+                    fold=fold,
+                    result=result,
+                    cfg=cfg,
+                    device=model.device,
+                    coverage="full (42,840)",
+                    sha=sha,
+                )
+            )
+            fold_compute.append(
+                compute_row(
+                    model=model.name,
+                    fold=fold,
+                    fit_s=fit_s,
+                    predict_s=predict_s,
+                    peak_rss_gb=rss,
+                    device=model.device,
+                    cfg=cfg,
+                    sha=sha,
+                )
+            )
+            np.save(run_dir / fold.name / f"base_{model.name}.npy", yhat_bottom.astype(np.float32))
+
+        # Sort so the file is a function of the RESULTS, not of iteration order.
+        fold_metrics.sort(key=lambda r: (r["model"], r["reconciler"], r["fold"], r["level"]))
+        append_jsonl(metrics_path, fold_metrics)
+        append_jsonl(compute_path, fold_compute)
+        marker.write_text('{"status": "complete"}\n', encoding="utf-8")
+
+    _publish(run_dir, cfg)
+    return run_dir
+
+
+def _publish(run_dir: Path, cfg: WorkflowConfig) -> None:
+    """Copy the run's deterministic metrics to the committed ``reports/`` location."""
+    rows = read_jsonl(run_dir / "metrics.jsonl")
+    rows.sort(key=lambda r: (r["model"], r["reconciler"], r["fold"], r["level"]))
+    out = Path(cfg.RESULTS.METRICS_FILE)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.unlink(missing_ok=True)
+    append_jsonl(out, rows)
+
+    comp = read_jsonl(run_dir / "compute.jsonl")
+    comp.sort(key=lambda r: (r["model"], r["fold"]))
+    cpath = out.parent / ("compute.jsonl" if cfg.DATA.DATASET == "m5-full" else "compute_sample.jsonl")
+    cpath.unlink(missing_ok=True)
+    append_jsonl(cpath, comp)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Stages 02/03/04 entrypoint."""
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("-c", "--config", default="cfg/workflow_m5_full.yaml")
+    ap.add_argument("-m", "--models", default=None, help="comma-separated model names")
+    ap.add_argument("--resume", default=None, help="existing runs/run_N to resume")
+    args = ap.parse_args(argv)
+
+    configure_logging()
+    cfg = load_workflow(args.config)
+    names = [n.strip() for n in args.models.split(",")] if args.models else None
+
+    run_dir = run(cfg, args.config, names, resume_from=Path(args.resume) if args.resume else None)
+
+    rows = read_jsonl(run_dir / "metrics.jsonl")
+    print(f"\n== backtest -> {run_dir} ==")
+    print(f"  {'model':<22} {'fold':<10} {'WRMSSE':>10}")
+    seen: set[tuple[str, str]] = set()
+    for r in sorted(rows, key=lambda r: (r["model"], r["fold"])):
+        key = (r["model"], r["fold"])
+        if key in seen:
+            continue
+        seen.add(key)
+        print(f"  {r['model']:<22} {r['fold']:<10} {r['wrmsse']:>10.4f}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
