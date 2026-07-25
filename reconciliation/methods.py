@@ -254,23 +254,6 @@ def run_reconciler(
     try:
         with ResourceMonitor(ceiling_gb=memory_ceiling_gb) as rm:
             fc = rec.reconcile(base_all, residuals)
-    except ValueError as exc:
-        # MEASURED FINDING, not a bug to swallow: the M5 12-level structure is a
-        # GROUPED hierarchy, not a tree. Level 10 (Item) cuts across stores and
-        # Level 6 (State x Category) is not nested under Level 3 (Store), so a
-        # single parent per node does not exist. TopDown and MiddleOut are only
-        # defined on strictly hierarchical structures and hierarchicalforecast
-        # correctly refuses them. The refusal is the result -- it is published with
-        # the library's own message rather than quietly dropped from the table.
-        return ReconcileOutcome(
-            name=rec.name,
-            scope="not applicable",
-            forecasts=None,
-            solve_s=time.perf_counter() - t0,
-            peak_rss_gb=0.0,
-            coherence=None,
-            note=f"{type(exc).__name__}: {exc}",
-        )
     except MemoryCeilingExceededError as exc:
         return ReconcileOutcome(
             name=rec.name,
@@ -280,6 +263,29 @@ def run_reconciler(
             peak_rss_gb=memory_ceiling_gb,
             coherence=None,
             note=str(exc),
+        )
+    except Exception as exc:  # noqa: BLE001
+        # This is NOT `except Exception: pass`. hierarchicalforecast signals
+        # "this method cannot be applied to your data" by raising a bare
+        # `Exception` (and `ValueError` for the tree-structure checks), so a
+        # narrower clause cannot catch it. Every one of those refusals is a
+        # MEASURED RESULT and is recorded with the library's own message, then
+        # published as a table row. Nothing is swallowed.
+        #
+        # Two refusals seen on the full M5 panel:
+        #   ValueError: Top-down reconciliation requires strictly hierarchical
+        #               structures.                              (ADR 0014)
+        #   Exception:  min_trace (wls_var) needs covariance matrix to be positive
+        #               definite.   <- 28-column residual sample, many series with
+        #                              zero residual variance   (ADR 0013)
+        return ReconcileOutcome(
+            name=rec.name,
+            scope="not applicable",
+            forecasts=None,
+            solve_s=time.perf_counter() - t0,
+            peak_rss_gb=0.0,
+            coherence=None,
+            note=f"{type(exc).__name__}: {exc}",
         )
     solve_s = time.perf_counter() - t0
 

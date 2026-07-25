@@ -16,6 +16,7 @@ estimate, and it is thinner still for a 42,840 x 42,840 covariance. That is part
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from typing import Any
 
@@ -39,25 +40,73 @@ from utils.runs import append_jsonl, read_jsonl, resolve_run
 log = get_logger(__name__)
 
 
-def base_forecast_files(run_dir: Path, fold: Fold) -> dict[str, Path]:
-    """Model name -> saved bottom-level base forecast for ``fold``."""
-    d = run_dir / fold.name
-    return {p.stem.removeprefix("base_"): p for p in sorted(d.glob("base_*.npy"))}
+class DatasetMismatchError(RuntimeError):
+    """A run directory was produced by a different DATASET than the active config."""
+
+
+def run_dataset(run_dir: Path) -> str | None:
+    """The DATASET a run was produced with, from its own run_meta.json."""
+    meta = run_dir / "run_meta.json"
+    if not meta.is_file():
+        return None
+    try:
+        return str(json.loads(meta.read_text(encoding="utf-8"))["config"]["DATA"]["DATASET"])
+    except (KeyError, json.JSONDecodeError):
+        return None
+
+
+def matching_runs(cfg: WorkflowConfig, explicit: list[str] | None) -> list[Path]:
+    """Run dirs whose DATASET matches the active config, oldest first.
+
+    Base forecasts accumulate across stages -- baselines in one run, the classical
+    family in another, the GBM in a third -- so reconciliation must look at ALL of
+    them, not just ``runs/latest``.
+
+    A hard guard, because this bit me: ``runs/latest`` is shared between the full and
+    sample configs, so after a sample run it points at a 200-series run. Reconciling
+    that against the 30,490-column full-panel S fails with an opaque scipy dimension
+    error 90 seconds in. Now it fails immediately, by name.
+    """
+    runs_dir = Path(cfg.RESULTS.RUNS_DIR)
+    if explicit:
+        dirs = [resolve_run(Path(e)) for e in explicit]
+        for d in dirs:
+            ds = run_dataset(d)
+            if ds is not None and ds != cfg.DATA.DATASET:
+                msg = (
+                    f"{d} was produced with DATASET={ds!r} but this config is "
+                    f"{cfg.DATA.DATASET!r}. Reconciling across datasets is meaningless."
+                )
+                raise DatasetMismatchError(msg)
+        return dirs
+    return sorted(
+        (p for p in runs_dir.glob("run_*") if p.is_dir() and run_dataset(p) == cfg.DATA.DATASET),
+        key=lambda p: int(p.name.split("_")[1]),
+    )
+
+
+def base_forecast_files(run_dirs: list[Path], fold: Fold) -> dict[str, Path]:
+    """Model name -> saved bottom-level base forecast, merged over runs (newest wins)."""
+    out: dict[str, Path] = {}
+    for run_dir in run_dirs:
+        for p in sorted((run_dir / fold.name).glob("base_*.npy")):
+            out[p.stem.removeprefix("base_")] = p
+    return out
 
 
 def residual_sample(
     cfg: WorkflowConfig,
     spec: HierarchySpec,
     s: sp.csr_matrix,
-    run_dir: Path,
+    run_dirs: list[Path],
     prev: Fold | None,
     model: str,
 ) -> dict[str, NDArray[np.float64]] | None:
     """In-sample residual proxy from the preceding fold. ``None`` when there is none."""
     if prev is None:
         return None
-    path = run_dir / prev.name / f"base_{model}.npy"
-    if not path.is_file():
+    path = base_forecast_files(run_dirs, prev).get(model)
+    if path is None or not path.is_file():
         return None
     from hierarchy.aggregate import actuals_panel
 
@@ -73,19 +122,30 @@ def reconcile_fold(
     spec: HierarchySpec,
     s: sp.csr_matrix,
     ctx: ScoringContext,
-    run_dir: Path,
+    run_dirs: list[Path],
     fold: Fold,
     prev: Fold | None,
     sha: str,
+    only_models: set[str] | None = None,
+    shrink_model: str = "LightGBM-Tweedie (direct)",
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Reconcile every (model, method) pair on one fold. Returns (metric rows, table rows)."""
     metrics: list[dict[str, Any]] = []
     table: list[dict[str, Any]] = []
     methods = list(cfg.RECONCILIATION.METHODS)
-    if "MinTrace-mint_shrink" not in methods:
-        methods.append("MinTrace-mint_shrink")  # attempted so the wall is MEASURED
 
-    for model, path in base_forecast_files(run_dir, fold).items():
+    files = base_forecast_files(run_dirs, fold)
+    if only_models:
+        files = {m: p for m, p in files.items() if m in only_models}
+
+    for model, path in files.items():
+        # MEASURED, full panel: one MinTrace(mint_shrink) attempt costs ~9 min of wall
+        # time and then fails inside hierarchicalforecast. Attempting it for all 11
+        # models x 2 folds would be ~3.3 h, which blows the 25-min stage budget for a
+        # method we already know does not produce a score. So it is attempted ONCE, for
+        # the designated model, and the measured outcome is published for that row.
+        # docs/adr/0005.
+        per_model = methods if model != shrink_model else [*methods, "MinTrace-mint_shrink"]
         base_b = np.load(path).astype(np.float64)
         base_a = s.astype(np.float64) @ base_b
         base_score = ctx.score(base_a)
@@ -96,9 +156,9 @@ def reconcile_fold(
         own_delta = float(np.abs(own - base_a).max())
         log.info("reconcile.base", fold=fold.name, model=model, own_bu_delta=own_delta)
 
-        residuals = residual_sample(cfg, spec, s, run_dir, prev, model)
+        residuals = residual_sample(cfg, spec, s, run_dirs, prev, model)
 
-        for name in methods:
+        for name in per_model:
             if residuals is None and name in {
                 "MinTrace-wls_var",
                 "MinTrace-mint_shrink",
@@ -187,8 +247,21 @@ def main(argv: list[str] | None = None) -> int:
     """Stage 05 entrypoint."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("-c", "--config", default="cfg/workflow_m5_full.yaml")
-    ap.add_argument("-i", "--run", default=None, help="run dir holding base forecasts")
+    ap.add_argument(
+        "-i",
+        "--run",
+        action="append",
+        default=None,
+        help="run dir holding base forecasts; repeatable. Default: every run dir whose "
+        "DATASET matches the config.",
+    )
     ap.add_argument("--folds", default=None, help="comma-separated fold names")
+    ap.add_argument("--models", default=None, help="comma-separated base model names")
+    ap.add_argument(
+        "--shrink-model",
+        default="LightGBM-Tweedie (direct)",
+        help="the ONE model MinTrace(mint_shrink) is attempted for (~9 min per attempt)",
+    )
     args = ap.parse_args(argv)
 
     configure_logging()
@@ -197,22 +270,35 @@ def main(argv: list[str] | None = None) -> int:
     spec, s, _ = build_all(args.config)
     weights = load_weights(Path(cfg.DATA.PROCESSED_DIR) / "weights.parquet")
 
-    runs_dir = Path(cfg.RESULTS.RUNS_DIR)
-    run_dir = resolve_run(Path(args.run) if args.run else runs_dir / "latest")
+    run_dirs = matching_runs(cfg, args.run)
+    if not run_dirs:
+        log.info("reconcile.no_runs", dataset=cfg.DATA.DATASET)
+        return 1
+    log.info("reconcile.runs", dirs=[str(d) for d in run_dirs], dataset=cfg.DATA.DATASET)
     folds = RollingOrigin.from_config(cfg).folds()
     wanted = set(args.folds.split(",")) if args.folds else None
+    only = set(args.models.split(",")) if args.models else None
 
     all_metrics: list[dict[str, Any]] = []
     all_table: list[dict[str, Any]] = []
     for i, fold in enumerate(folds):
         if wanted and fold.name not in wanted:
             continue
-        if not base_forecast_files(run_dir, fold):
-            log.info("reconcile.no_base", fold=fold.name, run=str(run_dir))
+        if not base_forecast_files(run_dirs, fold):
+            log.info("reconcile.no_base", fold=fold.name)
             continue
         ctx = build_context(cfg, spec, s, weights, fold)
         m, t = reconcile_fold(
-            cfg, spec, s, ctx, run_dir, fold, folds[i - 1] if i > 0 else None, sha
+            cfg,
+            spec,
+            s,
+            ctx,
+            run_dirs,
+            fold,
+            folds[i - 1] if i > 0 else None,
+            sha,
+            only_models=only,
+            shrink_model=args.shrink_model,
         )
         all_metrics.extend(m)
         all_table.extend(t)
