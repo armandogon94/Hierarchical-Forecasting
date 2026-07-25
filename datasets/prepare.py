@@ -145,6 +145,11 @@ def unpivot_sales(
 def write_prices_daily(con: duckdb.DuckDBPyConnection, raw: Path, cal: Path, out: Path) -> int:
     """sell_prices.csv (weekly) x calendar -> one row per (unique_id, d) that has a price.
 
+    ``sell_price`` is DOUBLE, not FLOAT: at float32 the recomputed Dollar_Sales differ
+    from the official file by up to 1.7e-02 dollars purely from rounding. Harmless for
+    the weights (they agreed to 1.6e-09 either way) but it makes the published parity
+    evidence look like a real discrepancy instead of a representation artifact.
+
     Not every (series, day) has a price -- a product with no price in a week was not
     on sale. Those rows are ABSENT rather than zero, which is what makes the dollar
     weights match the official file.
@@ -154,7 +159,7 @@ def write_prices_daily(con: duckdb.DuckDBPyConnection, raw: Path, cal: Path, out
         COPY (
             SELECT p.item_id || '_' || p.store_id AS unique_id,
                    CAST(c.d AS SMALLINT) AS d,
-                   CAST(p.sell_price AS FLOAT) AS sell_price
+                   CAST(p.sell_price AS DOUBLE) AS sell_price
             FROM read_csv_auto('{raw / "sell_prices.csv"}') p
             JOIN read_parquet('{cal}') c ON c.wm_yr_wk = p.wm_yr_wk
         ) TO '{out}' (FORMAT PARQUET, COMPRESSION ZSTD)
