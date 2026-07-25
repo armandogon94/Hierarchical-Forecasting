@@ -1,0 +1,18 @@
+.git
+.github
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+.duckdb_tmp
+.pytest_cache
+.mypy_cache
+.ruff_cache
+lightning_logs
+# Data and runs are MOUNTED, never baked in. The M5 panel is not redistributable and
+# a 466 MB build context would be slow and pointless.
+data/raw
+data/interim
+data/processed
+runs
+docs/AGENT-BRIEF.md

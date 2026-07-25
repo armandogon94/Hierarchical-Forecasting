@@ -1,0 +1,25 @@
+# One service. Mounts ./data and ./runs so a container run leaves its artifacts on the
+# host, and pins the accelerator to cpu (ADR 0007).
+#
+# There is no web UI, no API and no database in this repo, so NO PORT IS PUBLISHED.
+# The ports reserved to this project are documented in docs/ports.example.md
+# (3280 / 8280 / 5428 / 9280) and must not be borrowed by another project.
+
+services:
+  forecast:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hierarchical-demand-forecasting:local
+    environment:
+      FORECAST_ACCELERATOR: cpu     # never 'mps' -- Linux containers have no MPS
+      PYTHONHASHSEED: "0"
+      OMP_NUM_THREADS: "4"          # measured torch default on this hardware
+    volumes:
+      - ./data:/app/data
+      - ./runs:/app/runs
+      - ./reports:/app/reports
+    # 20 GB matches utils/resources.MEMORY_CEILING_GB, so the container hits the same
+    # wall the code guards against rather than being OOM-killed at a different one.
+    mem_limit: 20g
+    command: ["make", "all-sample"]

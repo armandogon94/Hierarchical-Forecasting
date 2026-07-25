@@ -1,0 +1,42 @@
+# Runs the same gates as CI, locally, before a commit exists.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.2
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1000]          # AC #22 -- no tracked file over 1 MB
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-json
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+      - id: no-commit-to-branch
+        args: [--branch, main]
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+
+  - repo: local
+    hooks:
+      - id: mypy-strict-core
+        name: mypy --strict on the correctness core
+        entry: uv run mypy --strict hierarchy metrics reconciliation models/protocols.py
+        language: system
+        pass_filenames: false
+        types: [python]
+
+      - id: no-data-committed
+        name: refuse to commit M5 data (not redistributable)
+        entry: bash -c 'git diff --cached --name-only | grep -E "^data/(raw|interim|processed)/" && { echo "M5 data is not redistributable -- see data/README.md"; exit 1; } || exit 0'
+        language: system
+        pass_filenames: false

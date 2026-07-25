@@ -164,6 +164,8 @@ ignore = [
 # U+00D7 MULTIPLICATION SIGN in level names, U+2212 MINUS SIGN in the coherence norm.
 # RUF001 would have us degrade the published tables to ASCII.
 "scripts/check_results_table.py" = ["RUF001"]
+# Figure axis labels use the same deliberate typography (x, +-, delta).
+"scripts/capture_screenshots.py" = ["RUF001"]
 # S608 flags f-string SQL. Every interpolated value here comes from a Pydantic-
 # validated cfg/*.yaml path, never from user input or from the dataset itself.
 "datasets/prepare.py" = ["S608", "T201"]
