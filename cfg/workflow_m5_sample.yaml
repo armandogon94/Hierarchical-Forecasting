@@ -1,5 +1,5 @@
-# IDENTICAL SHAPE to workflow_m5_full.yaml, pointed at the committed <=1 MB sample.
-# This is what CI, `make all-sample` and the README quickstart run.
+# IDENTICAL SHAPE to workflow_m5_full.yaml, pointed at the local-only M5 derivation.
+# Build it with `make data && make sample`; `make all-sample` remains a local workflow.
 #
 # Numbers produced from this config carry DATASET: m5-sample and are REFUSED by
 # scripts/check_results_table.py (AC #16). They exist to prove the pipeline runs,

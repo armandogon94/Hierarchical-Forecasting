@@ -43,8 +43,10 @@ Consequences, which this repository enforces mechanically:
   - No raw M5 CSV is committed to this repository.
   - No derived full-panel Parquet is committed either — a derived work of
     non-redistributable data is still non-redistributable.
-  - `data/` is gitignored except `data/sample/` (a <=1 MB seeded fixture used
-    only for tests, CI, and the quickstart) and `data/README.md`.
+  - Every M5-derived file, including `data/sample/`, is gitignored. The local
+    sample can be rebuilt with `make data && make sample`.
+  - `data/synthetic/` is generated independently from seed 1337, contains no M5
+    rows, and is freely redistributable for tests, CI, and the quickstart.
   - Anyone using this repository must download the data themselves via
     `scripts/download_data.py`, which fetches it from the source above.
   - Provenance, the SHA-256 checksum, attribution, the full column dictionary,

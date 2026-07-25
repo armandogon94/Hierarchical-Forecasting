@@ -11,6 +11,49 @@ project — **passes at 5.0e-13**.
 
 ---
 
+## 0. Task 28-A — restricted-fixture publication blocker
+
+**Status:** implementation and pipeline verification complete on 2026-07-25; the required Git-index
+transition is **BLOCKED by this managed sandbox**. Baseline
+`b80fbca87affb36f7f611795eba1038c81366c4d`. The owner prohibited commits, pushes, and history
+rewriting.
+
+**Implemented outcome:** the ignore policy, generator, committed-fixture contract, configs,
+pipeline wiring, renderer refusal, CI, fresh-clone script, tests, and documentation all target this
+publication state: `data/sample/` stays available locally but is ignored and absent from the Git
+index; seeded `data/synthetic/` is the freely redistributable offline quickstart/CI fixture; both
+`m5-sample` and `synthetic` metrics are mechanically refused by the results renderer.
+
+**Current Git truth:** the sandbox cannot create `.git/index.lock`, so the old index still lists
+eight `data/sample/` paths and lists no `data/synthetic/` paths. The exact attempted command,
+failure, and owner-side completion commands are in §4. Do not describe the repository as
+publishable until those commands succeed.
+
+**RED evidence captured before implementation:**
+
+- `.venv/bin/python -m pytest -q tests/test_config.py` → **3 failed, 12 passed**:
+  `cfg/workflow_synthetic.yaml` was missing and `git ls-files data/sample` returned eight paths.
+- `.venv/bin/python -m pytest -q tests/test_config.py
+  tests/scripts/test_make_synthetic_retail.py tests/scripts/test_check_results_table.py` →
+  collection error because `FixtureDataInTableError` did not exist.
+
+**Safety invariants:** no generator read from any M5-derived directory; no existing `reports/`
+number changes; synthetic files remain below 1,000,000 bytes; no commit or history rewrite.
+
+**Measured synthetic fixture (`cfg/workflow_synthetic.yaml`, seed 1337):**
+
+- Generator-owned files total **163,047 bytes**; measured zero rate **0.6318375**.
+- Shape is 200 bottom series, 434 total series, and 800 days (772 train + 28 holdout).
+- Weight parity passed over 434 rows with maximum absolute weight difference **1.110e-16**.
+- Baseline WRMSSE was measured on four folds plus holdout; `AllZeros` was worst on every split.
+- `make all-synthetic PY=.venv/bin/python` passed generation, hierarchy, backtest,
+  reconciliation, and figure generation.
+
+**Rollback:** restore the index entries from the owner-reviewed pre-task commit only if the owner
+decides not to publish. Local `data/sample/` files are deliberately preserved throughout.
+
+---
+
 ## 1. Slices: done / in-progress / not started
 
 ### ✅ Slice 0 — Skeleton, data acquisition, green CI
@@ -21,7 +64,8 @@ project — **passes at 5.0e-13**.
 - [x] `datasets/prepare.py` — DuckDB UNPIVOT → 59,181,090-row Parquet
 - [x] `datasets/panel.py` — `unique_id` built in one place per language, key parity asserted
 - [x] Daily price table joined through `wm_yr_wk` (47,735,397 rows)
-- [x] `scripts/make_sample.py` + committed `data/sample/` (100,861 B) + `MANIFEST.json`
+- [x] `scripts/make_sample.py` + the historical `data/sample/` commit. Task 28-A makes this
+  M5-derived fixture local-only; the index removal is pending the owner-side command in §4.
 - [x] `data/README.md` complete
 - [x] `.github/workflows/ci.yml`
 - ⚠️ **Not verified:** CI has never actually run — the repo is local-only and must not be pushed.
@@ -176,9 +220,24 @@ Architectural ones have numbered ADRs in [`docs/adr/`](adr/). The rest:
 **Nothing is blocked on credentials.** The dataset is ungated, verified live, and the whole
 pipeline runs with no account, token or licence click-through.
 
-The only owner-gated items are policy, not capability:
-
-1. **Pushing to GitHub.** Explicitly prohibited for this session. Consequence: the CI badges in
+1. **Task 28-A Git-index transition.** This managed session has read-only access to `.git`.
+   The authorized command failed exactly as follows:
+   ```text
+   $ git rm --cached -r data/sample
+   fatal: Unable to create '.../.git/index.lock': Operation not permitted
+   ```
+   Run this from a normal owner shell, still without committing:
+   ```bash
+   git rm --cached -r data/sample
+   git add -A
+   git ls-files data/sample
+   git ls-files data/synthetic
+   git check-ignore -v data/sample/sales_long.parquet
+   .venv/bin/python -m pytest -q tests/test_config.py::test_no_file_under_data_sample_is_tracked_by_git
+   ```
+   The first `git ls-files` must print nothing; the second must list the six generated Parquets
+   plus `MANIFEST.json`. This is an index-only removal: the local M5 files stay on disk.
+2. **Pushing to GitHub.** Explicitly prohibited for this session. Consequence: the CI badges in
    `README.md` point at workflows that have never run, and AC #15's "leave the failing run in the
    history" demo cannot exist. When the owner is ready:
    ```bash
@@ -187,7 +246,7 @@ The only owner-gated items are policy, not capability:
    git push -u origin main
    # confirm BOTH workflows go green before making the repo public
    ```
-2. **Deleting the brief before any publish.** `docs/AGENT-BRIEF.md` is still tracked and is
+3. **Deleting the brief before any publish.** `docs/AGENT-BRIEF.md` is still tracked and is
    exactly the tell that undoes the work (brief §10.20):
    ```bash
    git rm --cached docs/AGENT-BRIEF.md && echo 'docs/AGENT-BRIEF.md' >> .gitignore
@@ -240,25 +299,13 @@ Ranked by how much they should worry a reader.
 
 ## 6. NEXT ACTION
 
-**Wire the §0 leakage tripwire.** It is the one acceptance criterion that is *specified,
-documented in the README as if it exists, and not actually implemented* — which is worse than a
-missing feature.
+**Complete Task 28-A's index transition from a normal owner shell.** Run the six commands in §4.1
+and inspect the staged diff. Do not commit or publish until `git ls-files data/sample` is empty,
+`git ls-files data/synthetic` lists the seven generator-owned fixture files, and the regression
+test passes.
 
-Precisely:
-
-1. Create `06_evaluate.py` → a new `backtest/evaluate.py:main()` (not `metrics/wrmsse.py`, which
-   must not read files — see decision 8).
-2. It loads `reports/metrics.jsonl`, and for every row where `is_holdout` is true and
-   `wrmsse < cfg.RESULTS.SUSPICIOUS_WRMSSE_BELOW`, prints
-   `SUSPICIOUS: score below competition winner — audit for leakage` and **exits non-zero without
-   writing**, unless `--i-have-audited-this` is passed.
-3. Add `tests/backtest/test_tripwire.py` with two cases: a row at 0.45 must be refused, a row at
-   0.65 must pass.
-4. Wire it into `make report` **before** `check_results_table.py --render`, so a suspicious row can
-   never reach a table.
-
-Then, in order: `tests/backtest/test_engine_restart.py` → `tests/reconciliation/` →
-`docker build` → slice 6 (N-HiTS, in its own process — ADR 0012).
+After Task 28-A is complete, resume the prior next action: wire the §0 leakage tripwire, then add
+the engine-restart test, reconciliation tests, Docker verification, and slice 6.
 
 ---
 
@@ -268,13 +315,15 @@ Then, in order: `tests/backtest/test_engine_restart.py` → `tests/reconciliatio
 |---|---|
 | `ruff check .` | **PASS**, zero errors, zero undocumented suppressions |
 | `ruff format --check .` | **PASS** |
-| `mypy --strict hierarchy metrics reconciliation models/protocols.py` | **PASS**, 11 files |
-| `pytest` (full suite) | **PASS** — count in the final commit message |
+| `mypy --strict hierarchy metrics reconciliation models/protocols.py` | **PASS**, 15 files |
+| `pytest` (full suite, this sandbox) | **FAIL: 25 failed, 112 passed** — 18 sandbox-denied StatsForecast multiprocessing cases, 6 pre-existing LightGBM context/protocol cases, and the one intentionally RED Git-index guard |
 | Weight parity, 42,840 rows | **PASS**, `max abs diff 5.000e-13` |
 | Leakage sentinel, all 5 cutoffs | **PASS**, all 30 feature columns bit-identical |
 | `metrics.jsonl` byte-identical across 2 cold runs | **PASS** (`diff -q`) |
-| `check_results_table.py --check` | **PASS** — see the final commit |
-| `scripts/verify_fresh_clone.sh` | see the final commit message for the exact outcome |
+| `check_results_table.py --check` | **FAIL (pre-existing table drift)** — README/RESULTS marker regions are empty; Task 28-A deliberately did not render or alter published report numbers |
+| `bash -n scripts/verify_fresh_clone.sh` | **PASS** |
+| Task 28-A focused tests except index guard | **PASS: 22 passed, 1 deselected** |
+| `make all-synthetic PY=.venv/bin/python` | **PASS** |
 | CI green | **UNVERIFIED** — never run, repo is local-only |
 | `docker build` | **NOT RUN** |
 

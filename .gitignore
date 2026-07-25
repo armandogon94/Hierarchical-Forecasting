@@ -10,17 +10,17 @@ LOOP_*
 *.handoff.md
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Data — M5 is (c) Walmart and NOT redistributable. See LICENSE NOTE and
-# docs/AGENT-BRIEF.md §3.8. Only data/sample/ (<=1 MB, seeded) and the READMEs
-# are ever tracked.
+# Data — M5 is (c) Walmart and NOT redistributable. The M5-derived fixture is
+# local-only under data/sample/; rebuild it with `make data && make sample`.
+# The committed data exception is the freely redistributable synthetic fixture.
 # ─────────────────────────────────────────────────────────────────────────────
 data/*
 !data/README.md
-!data/sample/
-!data/sample/**
+!data/synthetic/
 !data/.gitkeep
 
-# Belt-and-braces: even inside data/sample/ nothing raw or oversized gets in.
+# M5 source and every M5-derived artifact, including the local sample, stay ignored.
+data/sample/
 data/raw/
 data/interim/
 data/processed/
@@ -28,12 +28,10 @@ data/processed/
 *.csv
 *.csv.gz
 *.tsv
-!data/sample/MANIFEST.json
 
 # Columnar / array artifacts — the derived full panel is as non-redistributable
 # as the CSVs it came from.
 *.parquet
-!data/sample/*.parquet
 *.npz
 *.npy
 *.arrow
@@ -44,6 +42,16 @@ data/processed/
 *.pkl
 *.pickle
 *.joblib
+
+# Seeded, generated from no external data, and freely redistributable. These
+# negations intentionally come after the global artifact rules above.
+!data/synthetic/**
+# Stage 01 regenerates these runtime artifacts; the fixture itself does not own them.
+data/synthetic/weights.parquet
+data/synthetic/summing_matrix.npz
+
+# Synthetic metrics exercise the pipeline but are forbidden from published tables.
+reports/*_synthetic.jsonl
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Run artifacts, models, experiment tracking
@@ -154,3 +162,10 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# M5 competition data is (c) Walmart and NOT redistributable under the Kaggle
+# competition rules. The seeded sample is a genuine derivation of it (real item ids,
+# real calendar, real unit sales), so it must never be committed. Rebuild it with:
+#   uv run python scripts/fetch_sample.py
+data/sample/*.parquet
+data/raw/

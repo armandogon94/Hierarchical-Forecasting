@@ -44,6 +44,6 @@ USER forecast
 # The health check is an ARTIFACT check, not a port check: this image has no server.
 HEALTHCHECK --interval=60s --timeout=20s --start-period=10s --retries=3 \
   CMD python -c "import sys; from cfg.schema import load_workflow; \
-load_workflow('cfg/workflow_m5_sample.yaml'); sys.exit(0)"
+load_workflow('cfg/workflow_synthetic.yaml'); sys.exit(0)"
 
-CMD ["make", "all-sample"]
+CMD ["make", "all-synthetic"]

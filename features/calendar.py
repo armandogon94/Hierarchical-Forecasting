@@ -15,7 +15,16 @@ from numpy.typing import NDArray
 from cfg.schema import WorkflowConfig
 from datasets.panel import scan_calendar
 
-SNAP_BY_STATE = {"CA": "snap_CA", "TX": "snap_TX", "WI": "snap_WI"}
+SNAP_BY_STATE = {
+    "CA": "snap_CA",
+    "TX": "snap_TX",
+    "WI": "snap_WI",
+    # The synthetic fixture retains the established calendar column contract while
+    # using identifiers that cannot be mistaken for Walmart data.
+    "SYN_A": "snap_CA",
+    "SYN_B": "snap_TX",
+    "SYN_C": "snap_WI",
+}
 
 
 def calendar_frame(cfg: WorkflowConfig) -> pl.DataFrame:

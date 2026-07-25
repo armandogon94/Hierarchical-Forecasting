@@ -40,10 +40,10 @@ jobs:
           echo "OK: a hand-edited digit fails the check."
           cp /tmp/README.orig README.md
 
-      - name: No m5-sample row may reach a results table (AC #16)
+      - name: No fixture row may reach a results table (AC #16)
         run: |
-          if grep -q '"dataset":"m5-sample"' reports/metrics.jsonl; then
-            echo "FAIL: reports/metrics.jsonl contains sample rows"; exit 1
+          if grep -Eq '"dataset":"(m5-sample|synthetic)"' reports/metrics.jsonl; then
+            echo "FAIL: reports/metrics.jsonl contains fixture rows"; exit 1
           fi
           echo "OK: reports/metrics.jsonl is m5-full only"
 

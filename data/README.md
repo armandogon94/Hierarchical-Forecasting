@@ -25,10 +25,10 @@ open-content licence and **it is not ours to redistribute.**
 - The 466 MB of extracted CSVs are **not committed**.
 - The derived full Parquet panel is **not committed either** — a derived work of
   non-redistributable data is still non-redistributable.
-- `data/` is gitignored except `data/README.md` and `data/sample/`.
-- `data/sample/` holds a **101 KB seeded derivation** (200 bottom series × 800 days)
-  committed *only* so that tests, CI and the quickstart can run without network access.
-  `data/sample/MANIFEST.json` records the exact recipe and a SHA-256 per file.
+- `data/sample/` is a seeded M5 derivation and is therefore **local-only and ignored**.
+  Rebuild it with `make data && make sample`; never add it to Git.
+- `data/synthetic/` is the only committed fixture. It is generated without reading M5
+  or any other dataset and is freely redistributable.
 - The MIT `LICENSE` at the repo root covers **code only**.
 
 **Cite the source, not this repo:**
@@ -37,6 +37,40 @@ open-content licence and **it is not ours to redistribute.**
 > Background, organization, and implementation.* International Journal of Forecasting,
 > 38(4), 1325–1336.
 > Competition page: <https://www.kaggle.com/competitions/m5-forecasting-accuracy>
+
+## The two fixture paths
+
+### Committed offline fixture: `data/synthetic/`
+
+Run `make synthetic` to regenerate it with
+`scripts/make_synthetic_retail.py` and `numpy.random.default_rng(1337)`. It contains
+200 obviously fake item×store series over 800 days (772 train + 28 holdout) across
+three synthetic states, ten stores, three categories, seven departments, and twenty
+items. Persistent intermittent demand, staggered launches, weekly seasonality, a slow
+trend, and plausible daily prices exercise the same schemas and 12-level hierarchy as
+the M5 workflow.
+
+The fixture contains **no M5 rows**, needs no network or credentials, is freely
+redistributable, and exists only for tests, CI, quickstart, and fresh-clone verification.
+Every run is labelled `dataset: "synthetic"` and `scripts/check_results_table.py`
+refuses those rows, so fixture metrics cannot become published M5 results.
+`data/synthetic/MANIFEST.json` records the seed, generator, measured shape, file sizes,
+and SHA-256 digest of every Parquet file.
+
+### Local M5-derived fixture: `data/sample/`
+
+Run:
+
+```bash
+make data
+make sample
+```
+
+`make data` downloads the ungated Nixtla mirror, verifies the archive SHA-256, and
+builds the local columnar panel. `make sample` then runs `scripts/make_sample.py`.
+The resulting rows remain © Walmart/M5, are not redistributable, and are ignored by
+Git. `make all-sample` remains available for local M5-shaped development after those
+two commands.
 
 ## 🚩 GOTCHA — this mirror has **no `id` column**
 

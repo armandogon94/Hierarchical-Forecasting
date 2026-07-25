@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -40,14 +42,16 @@ def test_level_12_is_keyed_item_then_store() -> None:
     assert cfg.levels[11].keys == ["item_id", "store_id"]
 
 
-def test_full_and_sample_configs_have_the_SAME_SHAPE() -> None:
-    """The sample config must exercise the same code paths, not a reduced subset."""
+def test_full_sample_and_synthetic_configs_have_the_SAME_SHAPE() -> None:
+    """Both fixture configs must exercise the same code paths as the full workflow."""
     full = load_workflow("cfg/workflow_m5_full.yaml").model_dump()
     sample = load_workflow("cfg/workflow_m5_sample.yaml").model_dump()
-    assert set(full) == set(sample)
-    for block in full:
-        if isinstance(full[block], dict):
-            assert set(full[block]) == set(sample[block]), block
+    synthetic = load_workflow("cfg/workflow_synthetic.yaml").model_dump()
+    for fixture in (sample, synthetic):
+        assert set(full) == set(fixture)
+        for block in full:
+            if isinstance(full[block], dict):
+                assert set(full[block]) == set(fixture[block]), block
 
 
 def test_full_config_uses_weights_evaluation_not_validation() -> None:
@@ -56,13 +60,37 @@ def test_full_config_uses_weights_evaluation_not_validation() -> None:
     assert cfg.DATA.WEIGHTS_FILE == "weights_evaluation.csv"
 
 
-def test_sample_config_writes_to_a_different_metrics_file() -> None:
-    """AC #16 support: sample numbers must not even land in the same file."""
+def test_fixture_configs_use_distinct_datasets_and_metrics_files() -> None:
+    """Fixture numbers must not land in the full-results file or each other's file."""
     full = load_workflow("cfg/workflow_m5_full.yaml")
     sample = load_workflow("cfg/workflow_m5_sample.yaml")
-    assert sample.RESULTS.METRICS_FILE != full.RESULTS.METRICS_FILE
+    synthetic = load_workflow("cfg/workflow_synthetic.yaml")
+    assert (
+        len(
+            {
+                full.RESULTS.METRICS_FILE,
+                sample.RESULTS.METRICS_FILE,
+                synthetic.RESULTS.METRICS_FILE,
+            }
+        )
+        == 3
+    )
     assert sample.DATA.DATASET == "m5-sample"
+    assert synthetic.DATA.DATASET == "synthetic"
     assert full.DATA.DATASET == "m5-full"
+
+
+def test_no_file_under_data_sample_is_tracked_by_git() -> None:
+    """Publication guard: the local M5-derived fixture must never re-enter the index."""
+    git = shutil.which("git")
+    assert git is not None
+    result = subprocess.run(  # noqa: S603 -- fixed read-only git command, no user input.
+        [git, "ls-files", "data/sample"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout == ""
 
 
 def test_an_unknown_key_is_rejected(tmp_path: Path) -> None:

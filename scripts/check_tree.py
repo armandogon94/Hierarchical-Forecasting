@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 MARKER = "tree"
 
 # Directories shown collapsed with a count rather than file by file.
-COLLAPSE = {"docs/adr", "docs/diagrams", "reports/figures", "data/sample", ".github/workflows"}
+COLLAPSE = {"docs/adr", "docs/diagrams", "reports/figures", "data/synthetic", ".github/workflows"}
 
 ANNOTATIONS: dict[str, str] = {
     "README.md": "single narrative entrypoint; every table is GENERATED",
@@ -59,12 +59,12 @@ ANNOTATIONS: dict[str, str] = {
     "backtest/leakage.py": "sentinel injector: test AND live assertion",
     "utils": "runs, provenance, logging, seeding, memory guard, plots",
     "utils/resources.py": "peak-RSS sampler + HARD 20 GB guard",
-    "scripts": "download, sample, tables, figures, verifier",
+    "scripts": "download, local sample, synthetic fixture, tables, figures, verifier",
     "tests": "MIRRORS the source tree",
     "reports": "RESULTS.md + metrics.jsonl (the single source of numbers)",
     "reports/metrics.jsonl": "COMMITTED. Every published number comes from here.",
     "docs": "architecture, ADRs, diagrams, PROGRESS",
-    "data": "GITIGNORED except sample/ and README.md",
+    "data": "M5 local-only; synthetic/ is the committed offline fixture",
 }
 
 

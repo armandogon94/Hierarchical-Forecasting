@@ -10,6 +10,7 @@ SHELL     := /bin/bash
 
 CFG        ?= cfg/workflow_m5_full.yaml
 CFG_SAMPLE ?= cfg/workflow_m5_sample.yaml
+CFG_SYNTHETIC ?= cfg/workflow_synthetic.yaml
 HP_GBM     ?= cfg/hp_lightgbm.json
 HP_NHITS   ?= cfg/hp_nhits.json
 PY         ?= uv run python
@@ -20,8 +21,8 @@ export FORECAST_ACCELERATOR ?= cpu
 # Without this an unimplemented MPS op raises NotImplementedError mid-epoch.
 export PYTORCH_ENABLE_MPS_FALLBACK ?= 1
 
-.PHONY: help setup data sample hierarchy backtest classical gbm deep reconcile \
-        report figures test test-fast lint format types verify all all-sample \
+.PHONY: help setup data sample synthetic hierarchy backtest classical gbm deep reconcile \
+        report figures test test-fast lint format types verify all all-sample all-synthetic \
         clean-raw clean-runs bench-device
 
 help:  ## Show this help
@@ -38,8 +39,11 @@ data:  ## Download m5.zip (sha256-verified) and build the Parquet panel
 	$(PY) scripts/download_data.py
 	$(PY) 00_prepare_data.py -c $(CFG)
 
-sample:  ## Regenerate the committed <=1 MB data/sample/ fixture from data/raw/
+sample:  ## Regenerate the local-only M5-derived fixture from data/raw/
 	$(PY) scripts/make_sample.py -c $(CFG)
+
+synthetic:  ## Regenerate the committed, freely redistributable offline fixture
+	$(PY) scripts/make_synthetic_retail.py
 
 # ── pipeline ─────────────────────────────────────────────────────────────────
 
@@ -110,11 +114,17 @@ all:  ## Full pipeline on the real panel, one heavy stage at a time
 	$(MAKE) report
 	$(MAKE) figures
 
-all-sample:  ## Full pipeline on the COMMITTED sample. No network, no credentials.
+all-sample:  ## Full pipeline on the local-only M5 fixture (run make data && make sample first).
 	$(PY) 01_build_hierarchy.py -c $(CFG_SAMPLE)
 	$(PY) 02_backtest_baselines.py -c $(CFG_SAMPLE)
 	$(PY) 05_reconcile.py -c $(CFG_SAMPLE)
 	$(PY) scripts/capture_screenshots.py --config $(CFG_SAMPLE)
+
+all-synthetic: synthetic  ## Offline end-to-end pipeline on the committed synthetic fixture.
+	$(PY) 01_build_hierarchy.py -c $(CFG_SYNTHETIC)
+	$(PY) 02_backtest_baselines.py -c $(CFG_SYNTHETIC)
+	$(PY) 05_reconcile.py -c $(CFG_SYNTHETIC)
+	$(PY) scripts/capture_screenshots.py --config $(CFG_SYNTHETIC)
 
 # ── housekeeping ─────────────────────────────────────────────────────────────
 

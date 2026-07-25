@@ -185,17 +185,20 @@ M5 solution forecasts at the bottom and aggregates upward.
 uv sync --locked
 brew install libomp          # macOS only — the lightgbm arm64 wheel needs it (ADR 0008)
 
-# 2. Run the whole pipeline on the COMMITTED 101 KB sample fixture.
-#    No network, no credentials, no Kaggle account.
-uv run make all-sample
+# 2. Run the whole pipeline on the committed synthetic fixture.
+#    No network, credentials, Kaggle account, or M5 data.
+uv run make all-synthetic
 
 # 3. The real thing: download 48 MB, verify the checksum, run everything.
 uv run make all
 ```
 
-`make all-sample` is what CI runs and what `scripts/verify_fresh_clone.sh` verifies. It
-exercises every code path on a seeded fixture whose numbers are labelled `m5-sample` and are
-**mechanically refused** by the table renderer.
+`make all-synthetic` is what CI and `scripts/verify_fresh_clone.sh` run. It regenerates
+`data/synthetic/` from seed 1337, exercises the unchanged hierarchy/backtest pipeline, and labels
+every metric `synthetic`; the table renderer **mechanically refuses** those numbers.
+
+For local M5-shaped fixture work, run `make data && make sample && make all-sample`.
+`data/sample/` is derived from © Walmart M5 rows, remains ignored, and must never be committed.
 
 ---
 
@@ -364,7 +367,8 @@ Zero hyperparameters live in Python — `make verify` greps for them.
 | File | Owns | Rate of change |
 |---|---|---|
 | `cfg/workflow_m5_full.yaml` | DATA / HIERARCHY / BACKTEST / FEATURES / MODEL / RECONCILIATION / RESULTS / SEED | per experiment |
-| `cfg/workflow_m5_sample.yaml` | identical **shape**, points at `data/sample/` | rarely |
+| `cfg/workflow_synthetic.yaml` | identical **shape**, points at committed `data/synthetic/`; offline CI/quickstart | rarely |
+| `cfg/workflow_m5_sample.yaml` | identical **shape**, points at local-only `data/sample/` | rarely |
 | `cfg/hierarchy_m5.yaml` | the 12 levels, declared as **data** | never |
 | `cfg/hp_lightgbm.json` | LightGBM grid (dict-of-lists, cross-producted at runtime) | per tuning run |
 | `cfg/hp_classical.json` | TSB smoothing parameters | rarely |
@@ -490,9 +494,13 @@ GitHub mirror — no Kaggle account, no DUA, no API key. Archive SHA-256
 
 ⚠️ **The M5 data is © Walmart and is NOT redistributable.** The extracted CSVs and the derived
 full Parquet panel are both gitignored — a derived work of non-redistributable data is still
-non-redistributable. Only a **101 KB seeded fixture** in `data/sample/` is committed, with a
-`MANIFEST.json` recording its recipe and per-file SHA-256, and it exists solely so tests and CI
-can run.
+non-redistributable. The M5-derived `data/sample/` fixture is also local-only and ignored; rebuild
+it with `make data && make sample`.
+
+The committed offline fixture is `data/synthetic/`, generated solely by
+`scripts/make_synthetic_retail.py` at seed 1337. It contains no M5 rows, is freely
+redistributable, and exists so tests, CI, the fresh-clone verifier, and the quickstart run without
+network access. Its metrics are labelled `synthetic` and refused by the results renderer.
 
 Cite the source, not this repo: Makridakis, Spiliotis & Assimakopoulos, *"The M5 competition:
 Background, organization, and implementation"*, **International Journal of Forecasting**, 2022.

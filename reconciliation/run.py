@@ -35,7 +35,7 @@ from reconciliation.bottom_up import BottomUpReference
 from reconciliation.methods import ReconcileOutcome, run_reconciler
 from utils.logging import configure_logging, get_logger
 from utils.run_meta import git_sha
-from utils.runs import append_jsonl, read_jsonl, resolve_run
+from utils.runs import append_jsonl, read_jsonl, report_companion_path, resolve_run
 
 log = get_logger(__name__)
 
@@ -310,8 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         out.unlink(missing_ok=True)
         append_jsonl(out, merged)
 
-    suffix = "" if cfg.DATA.DATASET == "m5-full" else "_sample"
-    tpath = Path(cfg.RESULTS.REPORTS_DIR) / f"reconciliation{suffix}.jsonl"
+    tpath = report_companion_path(cfg.RESULTS.METRICS_FILE, "reconciliation")
     merged_t = _merge(read_jsonl(tpath), all_table, ("model", "reconciler", "fold"))
     tpath.unlink(missing_ok=True)
     append_jsonl(tpath, merged_t)

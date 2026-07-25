@@ -8,8 +8,8 @@ a hand-typed digit mechanically impossible to keep: the tables live between
 ``--check`` exits non-zero if what is on disk differs from what the data produces.
 
 Two hard refusals:
-- Any row whose ``dataset`` is not ``m5-full`` is REJECTED (AC #16). Sample-data
-  numbers cannot reach a results table even by accident.
+- Any row whose ``dataset`` is not ``m5-full`` is REJECTED (AC #16). M5-sample and
+  synthetic-fixture numbers cannot reach a results table even by accident.
 - Any externally cited figure must carry both ``WARNING: unverified`` and a URL.
 
 Usage:
@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.runs import read_jsonl
 
 REQUIRED_DATASET = "m5-full"
+FORBIDDEN_FIXTURE_DATASETS = frozenset({"m5-sample", "synthetic"})
 BASELINE = "SeasonalNaive(7)"
 
 # Fixed row order for Table 1. A row that has no measured data is emitted with EMPTY
@@ -91,8 +92,8 @@ LEVEL_NAMES = {
 }
 
 
-class SampleDataInTableError(RuntimeError):
-    """A metrics row from the sample fixture reached a results table."""
+class FixtureDataInTableError(RuntimeError):
+    """A metrics row from a non-publishable fixture reached a results table."""
 
 
 class TableDriftError(RuntimeError):
@@ -106,18 +107,18 @@ class MissingMarkerError(RuntimeError):
 # ── loading ──────────────────────────────────────────────────────────────────
 
 
-def load_rows(path: Path, *, allow_sample: bool = False) -> list[dict[str, Any]]:
+def load_rows(path: Path) -> list[dict[str, Any]]:
     """Load metrics rows, REFUSING anything not from the full panel."""
     rows = read_jsonl(path)
     bad = [r for r in rows if r.get("dataset") != REQUIRED_DATASET]
-    if bad and not allow_sample:
+    if bad:
         datasets = sorted({r.get("dataset") for r in bad})
         msg = (
             f"{len(bad)} of {len(rows)} rows in {path} have dataset {datasets}, "
-            f"expected {REQUIRED_DATASET!r}. Sample-data numbers must never reach a "
-            "results table (AC #16)."
+            f"expected {REQUIRED_DATASET!r}. Fixture numbers "
+            f"({sorted(FORBIDDEN_FIXTURE_DATASETS)}) must never reach a results table (AC #16)."
         )
-        raise SampleDataInTableError(msg)
+        raise FixtureDataInTableError(msg)
     return [r for r in rows if r.get("dataset") == REQUIRED_DATASET]
 
 
@@ -426,15 +427,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--allow-sample",
         action="store_true",
-        help="DEBUG ONLY. CI asserts this path still refuses sample rows.",
+        help="DELIBERATE NON-OPTION. CI asserts it cannot bypass fixture refusal.",
+    )
+    ap.add_argument(
+        "--allow-synthetic",
+        action="store_true",
+        help="DELIBERATE NON-OPTION. CI asserts it cannot bypass fixture refusal.",
     )
     ap.add_argument("--reports", default="reports")
     args = ap.parse_args(argv)
 
     reports = Path(args.reports)
-    if args.allow_sample:
-        load_rows(reports / "metrics.jsonl", allow_sample=True)
-        print("FAIL: --allow-sample must never be usable to render a table.", file=sys.stderr)
+    if args.allow_sample or args.allow_synthetic:
+        flag = "--allow-sample" if args.allow_sample else "--allow-synthetic"
+        print(f"FAIL: {flag} must never be usable to render a table.", file=sys.stderr)
         return 1
 
     tables = build_all_tables(reports)

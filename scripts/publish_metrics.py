@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backtest.engine import COMPUTE_KEY, METRIC_KEY, _merge
 from cfg.schema import load_workflow
-from utils.runs import append_jsonl, read_jsonl
+from utils.runs import append_jsonl, read_jsonl, report_companion_path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,8 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     out.unlink(missing_ok=True)
     append_jsonl(out, metrics)
 
-    suffix = "compute.jsonl" if cfg.DATA.DATASET == "m5-full" else "compute_sample.jsonl"
-    cpath = out.parent / suffix
+    cpath = report_companion_path(out, "compute")
     cpath.unlink(missing_ok=True)
     append_jsonl(cpath, compute)
 

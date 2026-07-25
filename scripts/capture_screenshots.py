@@ -6,9 +6,9 @@ browser screenshots — but the same rule applies. Every image in the README is 
 this script from the metrics file, so it is **regenerable, not a hand-captured one-off**.
 Wired to ``make figures``.
 
-Figures rendered from ``m5-sample`` data are captioned
-``sample data — illustrative only, not a result`` directly on the axes, so a screenshot of
-a screenshot still carries the warning.
+Figures rendered from either fixture dataset are captioned
+``fixture data — illustrative only, not a result`` directly on the axes, so a screenshot
+of a screenshot still carries the warning.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cfg.schema import load_workflow
-from utils.runs import read_jsonl
+from utils.runs import read_jsonl, report_companion_path
 
 OUT = Path("reports/figures")
 LEVEL_LABELS = [
@@ -61,13 +61,13 @@ def _style() -> None:
     )
 
 
-def _sample_warning(ax: Any, is_sample: bool) -> None:
-    """Stamp the sample-data caption ON the axes so it cannot be cropped away."""
-    if is_sample:
+def _sample_warning(ax: Any, is_fixture: bool) -> None:
+    """Stamp the fixture-data caption ON the axes so it cannot be cropped away."""
+    if is_fixture:
         ax.text(
             0.5,
             0.5,
-            "sample data — illustrative only, not a result",
+            "fixture data — illustrative only, not a result",
             transform=ax.transAxes,
             ha="center",
             va="center",
@@ -235,10 +235,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     cfg = load_workflow(args.config)
-    is_sample = cfg.DATA.DATASET == "m5-sample"
+    is_sample = cfg.DATA.DATASET != "m5-full"
     metrics = Path(cfg.RESULTS.METRICS_FILE)
-    suffix = "_sample" if is_sample else ""
-    rec_path = Path(cfg.RESULTS.REPORTS_DIR) / f"reconciliation{suffix}.jsonl"
+    rec_path = report_companion_path(metrics, "reconciliation")
 
     rows = read_jsonl(metrics)
     if not rows:

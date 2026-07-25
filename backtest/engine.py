@@ -37,7 +37,7 @@ from models.registry import create_model, load_all_models
 from utils.logging import configure_logging, get_logger
 from utils.resources import ResourceMonitor
 from utils.run_meta import build_run_meta, git_sha, write_run_meta
-from utils.runs import append_jsonl, create_run, read_jsonl
+from utils.runs import append_jsonl, create_run, read_jsonl, report_companion_path
 from utils.seeding import set_seed
 
 log = get_logger(__name__)
@@ -273,7 +273,7 @@ def run(
                     result=result,
                     cfg=cfg,
                     device=model.device,
-                    coverage="full (42,840)",
+                    coverage=f"full ({spec.n_series:,})",
                     sha=sha,
                 )
             )
@@ -328,8 +328,7 @@ def _publish(run_dir: Path, cfg: WorkflowConfig) -> None:
     out.unlink(missing_ok=True)
     append_jsonl(out, rows)
 
-    suffix = "compute.jsonl" if cfg.DATA.DATASET == "m5-full" else "compute_sample.jsonl"
-    cpath = out.parent / suffix
+    cpath = report_companion_path(out, "compute")
     comp = _merge(read_jsonl(cpath), read_jsonl(run_dir / "compute.jsonl"), COMPUTE_KEY)
     cpath.unlink(missing_ok=True)
     append_jsonl(cpath, comp)

@@ -59,7 +59,7 @@ class HierarchyConfig(BaseModel):
 class DataBlock(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    DATASET: Literal["m5-full", "m5-sample"]
+    DATASET: Literal["m5-full", "m5-sample", "synthetic"]
     RAW_DIR: str
     INTERIM_DIR: str
     PROCESSED_DIR: str
@@ -135,7 +135,7 @@ class ResultsBlock(BaseModel):
 
 
 class WorkflowConfig(BaseModel):
-    """``cfg/workflow_m5_full.yaml`` / ``cfg/workflow_m5_sample.yaml``."""
+    """A full-M5, local-M5-sample, or synthetic workflow declaration."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

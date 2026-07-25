@@ -22,4 +22,4 @@ services:
     # 20 GB matches utils/resources.MEMORY_CEILING_GB, so the container hits the same
     # wall the code guards against rather than being OOM-killed at a different one.
     mem_limit: 20g
-    command: ["make", "all-sample"]
+    command: ["make", "all-synthetic"]

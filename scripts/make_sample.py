@@ -1,11 +1,10 @@
 #!/usr/bin/env python
-"""Derive the committed ``data/sample/`` fixture from ``data/raw/m5/``.
+"""Derive the local-only ``data/sample/`` fixture from ``data/raw/m5/``.
 
-M5 is (c) Walmart and is NOT redistributable, so the repo commits a tiny SEEDED
-DERIVATION -- 200 bottom series x 800 days -- purely so that CI, the quickstart and
-``scripts/verify_fresh_clone.sh`` can run the whole pipeline with no network and no
-credentials. ``MANIFEST.json`` records exactly how it was derived plus its own
-sha256, so a reviewer can tell it apart from a hand-made mock.
+M5 is (c) Walmart and is NOT redistributable, so every derived row stays ignored and
+local. This 200-bottom-series x 800-day fixture is useful for local M5-shaped
+development after ``make data && make sample``. ``MANIFEST.json`` records exactly how
+it was derived plus its own sha256.
 
 Numbers produced from this fixture are labelled ``m5-sample`` and are REFUSED by
 ``scripts/check_results_table.py`` (AC #16). It proves the pipeline runs. It never
@@ -164,8 +163,8 @@ def main(argv: list[str] | None = None) -> int:
         "derived_from": {
             "source": "data/raw/m5/ (Nixtla mirror of the Kaggle M5 bundle)",
             "archive_sha256": "cc704ba15d6802f8262e6ec7d4c6041e4ad6366a94365e8c84f721e450eed774",
-            "licence": "(c) Walmart, M5 competition. NOT redistributable -- this is a "
-            "small seeded derivation committed only so tests and CI can run.",
+            "licence": "(c) Walmart, M5 competition. NOT redistributable -- this "
+            "seeded derivation is local-only and ignored by Git.",
         },
         "recipe": {
             "script": "scripts/make_sample.py",
@@ -182,7 +181,8 @@ def main(argv: list[str] | None = None) -> int:
         "files": {p.name: {"bytes": p.stat().st_size, "sha256": sha256_of(p)} for p in files},
         "total_bytes": total,
         "generated_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-        "WARNING": "Rows carry dataset='m5-sample'. check_results_table.py REFUSES them.",
+        "WARNING": "Local-only M5-derived rows. Dataset='m5-sample'; "
+        "check_results_table.py REFUSES them.",
     }
     (out / "MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 

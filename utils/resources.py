@@ -55,7 +55,13 @@ class ResourceMonitor:
     def _sample_once(self) -> float:
         """Return current RSS in GB, counting children (DuckDB spills, torch workers)."""
         total: int = self._proc.memory_info().rss
-        for child in self._proc.children(recursive=True):
+        try:
+            children = self._proc.children(recursive=True)
+        except (psutil.Error, PermissionError):
+            # Some managed macOS sandboxes deny the sysctl used to enumerate all
+            # PIDs. The current process RSS is still available and remains guarded.
+            children = []
+        for child in children:
             try:
                 total += child.memory_info().rss
             except (psutil.NoSuchProcess, psutil.AccessDenied):

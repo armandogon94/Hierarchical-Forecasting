@@ -35,8 +35,9 @@ VERIFIED: two cold runs of `make backtest` at seed 1337 produced byte-identical
 ## Consequences
 
 - A hand-typed digit cannot survive `make report` or the docs-drift workflow.
-- The renderer **refuses** any row whose `dataset` is not `m5-full`, so sample numbers
-  cannot reach a table even by accident (AC #16).
+- The renderer **refuses** any row whose `dataset` is not `m5-full`, so local
+  `m5-sample` and committed `synthetic` fixture numbers cannot reach a table even by
+  accident (AC #16).
 - A model with no measured data gets an **empty cell and a stated reason**, never an
   interpolated value.
 - `peak_rss_gb` is process-wide, not model-attributable: it includes the ~5 GB scoring

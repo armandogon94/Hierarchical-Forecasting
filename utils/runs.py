@@ -84,3 +84,20 @@ def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
     if not p.is_file():
         return []
     return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def report_companion_path(metrics_path: str | Path, companion: str) -> Path:
+    """Return the dataset-matched companion beside a ``metrics*.jsonl`` file.
+
+    ``metrics.jsonl`` maps to ``compute.jsonl``/``reconciliation.jsonl``;
+    ``metrics_sample.jsonl`` maps to ``compute_sample.jsonl``; and
+    ``metrics_synthetic.jsonl`` maps to ``compute_synthetic.jsonl``. Deriving the
+    suffix from the configured metrics path prevents one fixture run from overwriting
+    another fixture's evidence.
+    """
+    path = Path(metrics_path)
+    if not path.stem.startswith("metrics"):
+        msg = f"metrics file must start with 'metrics', got {path.name!r}"
+        raise ValueError(msg)
+    suffix = path.stem.removeprefix("metrics")
+    return path.with_name(f"{companion}{suffix}.jsonl")
