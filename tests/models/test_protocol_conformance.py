@@ -5,9 +5,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import models.baselines  # noqa: F401 -- registry side-effect import
 from models.protocols import Forecaster
-from models.registry import UnknownModelError, available, create_model
+from models.registry import UnknownModelError, available, create_model, load_all_models
+
+load_all_models()  # populate the registry before parametrize() reads available()
 
 N_SERIES, N_DAYS, HORIZON = 24, 120, 28
 

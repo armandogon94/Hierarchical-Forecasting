@@ -33,7 +33,7 @@ from hierarchy.build import build_all
 from hierarchy.spec import HierarchySpec
 from hierarchy.weights import load_weights
 from models.protocols import Forecaster
-from models.registry import create_model
+from models.registry import create_model, load_all_models
 from utils.logging import configure_logging, get_logger
 from utils.resources import ResourceMonitor
 from utils.run_meta import build_run_meta, git_sha, write_run_meta
@@ -193,6 +193,8 @@ def run(
     # include_torch stays False: torch in this process makes LightGBM SIGSEGV.
     # The deep stage opts in, in its own process. ADR 0012.
     set_seed(cfg.SEED, include_torch=needs_torch)
+    registered = load_all_models(include_deep=needs_torch)
+    log.info("engine.registry", n_models=len(registered), models=registered)
     sha = git_sha()
     names = model_names or list(cfg.MODEL.NAMES)
 

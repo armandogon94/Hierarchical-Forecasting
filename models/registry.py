@@ -52,3 +52,41 @@ def create_model(name: str, hp: dict[str, Any] | None = None, seed: int = 1337) 
         msg = f"unknown model {name!r}; available: {', '.join(available()) or '(none registered)'}"
         raise UnknownModelError(msg)
     return _REGISTRY[name](hp=hp or {}, seed=seed)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Registry population
+#
+# The registry fills up when the modules carrying @register are imported. Doing
+# that with bare side-effect imports at the top of backtest/engine.py does not
+# survive contact with a linter: those imports look unused, `ruff --fix` deleted
+# them once, and every model name silently became
+#     UnknownModelError: available: (none registered)
+#
+# An import whose only purpose is a side effect should live inside a function
+# whose NAME is that purpose.
+# ─────────────────────────────────────────────────────────────────────────────
+
+_MODEL_MODULES = ("models.baselines", "models.gbm", "models.deep")
+
+
+def load_all_models(*, include_deep: bool = False) -> list[str]:
+    """Import every model module so the registry is populated. Returns the names.
+
+    ``include_deep`` is opt-in: importing ``models.deep`` imports torch, and torch in
+    the same process as LightGBM is a MEASURED SIGSEGV (docs/adr/0012).
+    """
+    import importlib
+
+    for name in _MODEL_MODULES:
+        if name == "models.deep" and not include_deep:
+            continue
+        try:
+            importlib.import_module(name)
+        except ModuleNotFoundError as exc:
+            # models/deep.py is optional (slice 6). A missing OPTIONAL module is
+            # tolerable; a missing required one is not, so re-raise unless it is the
+            # module itself that is absent.
+            if exc.name != name:
+                raise
+    return available()

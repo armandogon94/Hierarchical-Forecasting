@@ -1,0 +1,126 @@
+# Hierarchical Demand Forecasting -- one command per pipeline stage.
+#
+# Stage budget: no target may exceed 25 minutes of wall time. `make all` lands well
+# under 2 hours on an M-series MacBook Pro. Every heavy target runs ALONE -- there is
+# no parallel recipe here on purpose.
+
+SHELL     := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+.DEFAULT_GOAL := help
+
+CFG        ?= cfg/workflow_m5_full.yaml
+CFG_SAMPLE ?= cfg/workflow_m5_sample.yaml
+HP_GBM     ?= cfg/hp_lightgbm.json
+HP_NHITS   ?= cfg/hp_nhits.json
+PY         ?= uv run python
+
+# ADR 0007: the PUBLISHED number is always CPU. Override only for the local
+# MPS-vs-CPU benchmark, never for a results-table row.
+export FORECAST_ACCELERATOR ?= cpu
+# Without this an unimplemented MPS op raises NotImplementedError mid-epoch.
+export PYTORCH_ENABLE_MPS_FALLBACK ?= 1
+
+.PHONY: help setup data sample hierarchy backtest classical gbm deep reconcile \
+        report figures test test-fast lint format types verify all all-sample \
+        clean-raw clean-runs bench-device
+
+help:  ## Show this help
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
+	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+# ── environment + data ───────────────────────────────────────────────────────
+
+setup:  ## Create .venv from uv.lock (exact, reproducible resolution)
+	uv sync --locked
+	@echo "NOTE (macOS only): lightgbm needs Homebrew's libomp -> brew install libomp"
+
+data:  ## Download m5.zip (sha256-verified) and build the Parquet panel
+	$(PY) scripts/download_data.py
+	$(PY) 00_prepare_data.py -c $(CFG)
+
+sample:  ## Regenerate the committed <=1 MB data/sample/ fixture from data/raw/
+	$(PY) scripts/make_sample.py -c $(CFG)
+
+# ── pipeline ─────────────────────────────────────────────────────────────────
+
+hierarchy:  ## Build S, recompute the weights, run the WEIGHT PARITY gate
+	$(PY) 01_build_hierarchy.py -c $(CFG) --verify-aggregation
+
+backtest:  ## Rolling-origin backtest of the baseline family
+	$(PY) 02_backtest_baselines.py -c $(CFG)
+
+classical:  ## Croston family / ADIDA / IMAPA / TSB
+	$(PY) 02_backtest_baselines.py -c $(CFG) \
+	  -m CrostonClassic,CrostonSBA,CrostonOptimized,ADIDA,IMAPA,TSB \
+	  -p cfg/hp_classical.json
+
+gbm:  ## Global LightGBM, Tweedie objective, direct + recursive
+	$(PY) 03_train_gbm.py -c $(CFG) -p $(HP_GBM)
+
+deep:  ## Global N-HiTS. SEPARATE PROCESS: torch + LightGBM together = SIGSEGV (ADR 0012)
+	$(PY) 04_train_deep.py -c $(CFG) -p $(HP_NHITS)
+
+reconcile:  ## Apply every reconciler to the saved base forecasts
+	$(PY) 05_reconcile.py -c $(CFG)
+
+report:  ## Regenerate every table in README.md and reports/RESULTS.md
+	$(PY) scripts/publish_metrics.py -c $(CFG)
+	$(PY) scripts/check_results_table.py --render
+
+figures:  ## Regenerate every committed figure from reports/metrics.jsonl
+	$(PY) scripts/capture_screenshots.py
+
+bench-device:  ## MPS vs CPU wall time + peak RSS (local only; never a published row)
+	$(PY) scripts/bench_device.py
+
+# ── quality gates ────────────────────────────────────────────────────────────
+
+test:  ## Full test suite
+	uv run pytest -q
+
+test-fast:  ## Skip the tests that need the full M5 panel
+	uv run pytest -q -m "not slow and not full_data"
+
+lint:  ## ruff check + format check
+	uv run ruff check .
+	uv run ruff format --check .
+
+format:  ## Apply ruff formatting
+	uv run ruff check --fix .
+	uv run ruff format .
+
+types:  ## mypy --strict on the correctness core
+	uv run mypy --strict hierarchy metrics reconciliation models/protocols.py
+
+verify:  ## lint + types + tests + the anti-fabrication gate
+	$(MAKE) lint
+	$(MAKE) types
+	$(MAKE) test
+	$(PY) scripts/check_results_table.py --check
+
+# ── composites ───────────────────────────────────────────────────────────────
+
+all:  ## Full pipeline on the real panel, one heavy stage at a time
+	$(MAKE) data
+	$(MAKE) hierarchy
+	$(MAKE) backtest
+	$(MAKE) classical
+	$(MAKE) gbm
+	$(MAKE) reconcile
+	$(MAKE) report
+	$(MAKE) figures
+
+all-sample:  ## Full pipeline on the COMMITTED sample. No network, no credentials.
+	$(PY) 01_build_hierarchy.py -c $(CFG_SAMPLE)
+	$(PY) 02_backtest_baselines.py -c $(CFG_SAMPLE)
+	$(PY) 05_reconcile.py -c $(CFG_SAMPLE)
+	$(PY) scripts/capture_screenshots.py --config $(CFG_SAMPLE)
+
+# ── housekeeping ─────────────────────────────────────────────────────────────
+
+clean-raw:  ## Delete the 466 MB of extracted CSVs. The Parquet is the real input.
+	rm -f data/raw/m5/*.csv
+	@echo "OK: 466 MB reclaimed. data/interim/*.parquet is the input from here on."
+
+clean-runs:  ## Delete every run directory (reports/ is regenerable from runs/)
+	rm -rf runs/run_* runs/latest

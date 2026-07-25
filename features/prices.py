@@ -15,6 +15,8 @@ trustworthy.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import polars as pl
 from numpy.typing import NDArray
@@ -62,10 +64,16 @@ def price_momentum(
 
 
 def trailing_mean_price(price_hist: NDArray[np.float32]) -> NDArray[np.float32]:
-    """Mean price per series over the TRAINING window, ignoring not-on-sale days."""
-    return np.nanmean(
-        np.where(np.isnan(price_hist), np.nan, price_hist), axis=1, dtype=np.float64
-    ).astype(np.float32)
+    """Mean price per series over the TRAINING window, ignoring not-on-sale days.
+
+    A series with no price at all in the window yields an all-nan slice and therefore
+    a nan mean. That is the correct answer -- the product was never on sale -- so the
+    RuntimeWarning is suppressed deliberately rather than papered over with a 0.0
+    that would read as "free".
+    """
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", "Mean of empty slice", RuntimeWarning)
+        return np.nanmean(price_hist, axis=1, dtype=np.float64).astype(np.float32)
 
 
 def weeks_since_price_change(price_hist: NDArray[np.float32]) -> NDArray[np.float32]:

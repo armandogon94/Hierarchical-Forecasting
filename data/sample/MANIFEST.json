@@ -1,0 +1,67 @@
+{
+  "derived_from": {
+    "source": "data/raw/m5/ (Nixtla mirror of the Kaggle M5 bundle)",
+    "archive_sha256": "cc704ba15d6802f8262e6ec7d4c6041e4ad6366a94365e8c84f721e450eed774",
+    "licence": "(c) Walmart, M5 competition. NOT redistributable -- this is a small seeded derivation committed only so tests and CI can run."
+  },
+  "recipe": {
+    "script": "scripts/make_sample.py",
+    "seed": 1337,
+    "n_items_sampled": 20,
+    "n_bottom_series": 200,
+    "n_days": 800,
+    "source_day_range": [
+      1170,
+      1969
+    ],
+    "rebased_day_range": [
+      1,
+      800
+    ],
+    "n_train_days": 772,
+    "horizon": 28,
+    "cardinalities": [
+      1,
+      3,
+      10,
+      3,
+      6,
+      9,
+      18,
+      30,
+      60,
+      20,
+      60,
+      200
+    ]
+  },
+  "files": {
+    "calendar.parquet": {
+      "bytes": 9985,
+      "sha256": "d61a4db2bce154755afb0a856746d48955289d1365fc05e6f9a3d49e7a786a60"
+    },
+    "holdout_long.parquet": {
+      "bytes": 3992,
+      "sha256": "9eb0c61d04788402846634a4ac87b0d7b29e415f7d8c223b3fca27a8647e2c85"
+    },
+    "items.parquet": {
+      "bytes": 2982,
+      "sha256": "0138863acf6bed25ce9b6b0945bc01907e1b8303fbae221c46e1b184686624c1"
+    },
+    "prices_daily.parquet": {
+      "bytes": 22890,
+      "sha256": "5a268e020e2096e6ccb164b7a779f1a787712a9a0000e319f2b8784ac6bf1ced"
+    },
+    "sales_long.parquet": {
+      "bytes": 52406,
+      "sha256": "2105a5802d7fc99c7b805e5fc7313de5487d079ac557798e4da164ae6c5aee75"
+    },
+    "weights_evaluation.parquet": {
+      "bytes": 8606,
+      "sha256": "0eb516d0008d0afe6e8708bc00147d4783f55fce42207ce64fb004a96a45f77b"
+    }
+  },
+  "total_bytes": 100861,
+  "generated_utc": "2026-07-25T06:27:17+00:00",
+  "WARNING": "Rows carry dataset='m5-sample'. check_results_table.py REFUSES them."
+}
