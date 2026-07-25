@@ -213,7 +213,14 @@ markers = [
     "slow: needs the full M5 panel; excluded from the <90 s sample smoke run",
     "full_data: requires data/raw/m5/ — skipped when absent, never silently passed",
 ]
-filterwarnings = ["error::DeprecationWarning"]
+filterwarnings = [
+    # Our own deprecations are errors -- that discipline stays.
+    "error::DeprecationWarning",
+    # ...but these are raised from INSIDE statsforecast/utilsforecast's polars calls.
+    # Not ours to fix, and silencing them globally would also silence ours.
+    "ignore:In Polars 2.0, the default behavior for `empty_as_null`:DeprecationWarning",
+    "ignore:.*`is_sparse` is deprecated.*:DeprecationWarning",
+]
 
 [tool.coverage.run]
 branch = true
