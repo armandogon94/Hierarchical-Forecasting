@@ -1,0 +1,14 @@
+flowchart TD
+    A[("train sales · per series")] --> B["find FIRST NON-ZERO sale"]
+    B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH TRAIN DAYS ONLY"]
+    C:::danger
+    A2[("last 28 train days<br/>d_1914..d_1941<br/>x sell_price")] --> D["dollar sales<br/>3,900,976.02"]
+    D --> E["per-level normalised weights<br/>sum = 1.0 per level"]
+    C --> F["per-series RMSSE"]
+    F --> G["weighted sum WITHIN level"]
+    E --> G
+    G --> H["UNWEIGHTED MEAN over 12 levels<br/>= WRMSSE"]
+    E -.-> V["VERIFIED: max |our weight -<br/>weights_evaluation.csv| = 5.0e-13<br/>over all 42,840 rows"]
+    V:::ok
+    classDef danger fill:#7a1f1f,color:#fff,stroke-width:3px
+    classDef ok fill:#14532d,color:#fff

@@ -1,0 +1,30 @@
+classDiagram
+    class Forecaster {
+        <<Protocol>>
+        +str name
+        +str device
+        +fit(y_train, cutoff)
+        +predict(h) ndarray
+    }
+    class Reconciler {
+        <<Protocol>>
+        +str name
+        +reconcile(base_all, residuals) ndarray
+    }
+    class BacktestEngine {
+        +run(folds, models, reconcilers)
+    }
+    Forecaster <|.. AllZeros
+    Forecaster <|.. Naive
+    Forecaster <|.. SeasonalNaive
+    Forecaster <|.. CrostonClassic
+    Forecaster <|.. CrostonSBA
+    Forecaster <|.. ADIDA
+    Forecaster <|.. IMAPA
+    Forecaster <|.. TSB
+    Forecaster <|.. LightGBMDirect
+    Forecaster <|.. LightGBMRecursive
+    Reconciler <|.. BottomUpReference
+    Reconciler <|.. MinTraceAdapter
+    BacktestEngine ..> Forecaster
+    BacktestEngine ..> Reconciler

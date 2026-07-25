@@ -1,0 +1,18 @@
+flowchart LR
+    Y[("base forecasts yhat<br/>42,840 x 28")] --> P{"P · mapping matrix"}
+    P -->|BottomUp| P1["P selects bottom rows<br/>MEASURED: exact no-op"]
+    P -->|"TopDown(fp)"| P2["P is a proportion vector<br/>REFUSED: needs a tree"]
+    P -->|MiddleOut| P3["anchor at L9<br/>REFUSED: needs a tree"]
+    P -->|"MinT(ols)"| P4["P = (S'W^-1 S)^-1 S'W^-1<br/>W = I"]
+    P -->|"MinT(wls_struct)"| P5["W = diag(structural)"]
+    P -->|"MinT(wls_var)"| P6["W = diag(residual var)"]
+    P -->|"MinT(shrink)"| P7["W = shrunk covariance<br/>42,840^2 float64 = 14.7 GB"]
+    P2:::wall
+    P3:::wall
+    P7:::wall
+    P1 & P4 & P5 & P6 --> S[["S · summing matrix<br/>sparse, 365,880 nnz"]]
+    S --> T[("coherent ytilde = S P yhat")]
+    T --> A["assert ||S·ytilde_b - ytilde_a||inf < 1e-6<br/>at RUNTIME, every model x method"]
+    A:::ok
+    classDef wall fill:#7a1f1f,color:#fff
+    classDef ok fill:#14532d,color:#fff

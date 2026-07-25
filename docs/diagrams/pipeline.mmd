@@ -1,0 +1,17 @@
+flowchart LR
+    Z[("m5.zip · 48 MB<br/>sha256-verified")] -->|00_prepare_data| L[("data/interim/sales_long.parquet<br/>59,181,090 rows · int16 y")]
+    Z -->|00_prepare_data| H[("holdout_long.parquet<br/>d_1942..d_1969<br/>SEPARATE FILE")]
+    L -->|01_build_hierarchy| S[["S sparse<br/>42,840 x 30,490<br/>365,880 nnz"]]
+    L -->|01_build_hierarchy| W[["weights · 42,840<br/>sum=1.0 per level<br/>parity 5.0e-13"]]
+    S --> B
+    L -->|"02 baselines<br/>02 classical<br/>03 gbm"| B[("runs/run_N/forecasts/base")]
+    B -->|05_reconcile| C[("coherent forecasts<br/>assert ||S y_b - y_a||inf < 1e-6")]
+    W --> E
+    H --> E
+    C -->|06 evaluate| E[("reports/metrics.jsonl")]
+    E -->|"CI-verified,<br/>never hand-typed"| R["README.md tables"]
+    E --> F["reports/figures/"]
+    W:::ok
+    H:::sep
+    classDef ok fill:#14532d,color:#fff
+    classDef sep fill:#7a1f1f,color:#fff

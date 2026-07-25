@@ -1,0 +1,19 @@
+gantt
+    title Rolling-origin folds + the leaderboard-comparable holdout (d_1 .. d_1969)
+    dateFormat X
+    axisFormat d_%s
+    section Fold 1
+    train d_1..d_1829      :0, 1829
+    test  d_1830..d_1857   :1829, 28
+    section Fold 2
+    train d_1..d_1857      :0, 1857
+    test  d_1858..d_1885   :1857, 28
+    section Fold 3
+    train d_1..d_1885      :0, 1885
+    test  d_1886..d_1913   :1885, 28
+    section Fold 4
+    train d_1..d_1913      :0, 1913
+    test  d_1914..d_1941   :1913, 28
+    section Holdout (M5 private LB window)
+    train d_1..d_1941      :0, 1941
+    test  d_1942..d_1969   :crit, 1941, 28
