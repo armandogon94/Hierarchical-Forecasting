@@ -116,5 +116,7 @@ def build_run_meta(
 def write_run_meta(path: Path, meta: dict[str, Any]) -> Path:
     """Write run_meta.json with sorted keys so two runs diff cleanly."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(meta, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(meta, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8"
+    )
     return path

@@ -80,7 +80,10 @@ def validate_s(s: sp.csr_matrix, spec: HierarchySpec) -> None:
     per_col = np.asarray(s.sum(axis=0)).ravel()
     if not np.all(per_col == len(spec.levels)):
         bad = int(np.argmin(per_col == len(spec.levels)))
-        msg = f"column {bad} ({spec.bottom_ids[bad]}) appears in {per_col[bad]} series, expected {len(spec.levels)}"
+        msg = (
+            f"column {bad} ({spec.bottom_ids[bad]}) appears in {per_col[bad]} "
+            f"series, expected {len(spec.levels)}"
+        )
         raise SummingMatrixError(msg)
 
 

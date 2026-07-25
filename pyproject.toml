@@ -88,6 +88,7 @@ dev = [
     "pre-commit>=4.0",
     "detect-secrets>=1.5",
     "types-pyyaml>=6.0",
+    "types-psutil>=7.2.2.20260518",
 ]
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -153,6 +154,14 @@ ignore = [
 "0*.py" = ["T20"]
 "scripts/*.py" = ["T20"]
 "tests/**" = ["S101", "ANN", "ARG", "PLR2004"]
+# These two modules own a main() entrypoint whose DEMO output is the deliverable
+# (AGENT-BRIEF slice 0/1/2 "DEMO:" blocks). print() at that boundary is correct;
+# every other module in the repo uses utils/logging.py.
+"hierarchy/build.py" = ["T201"]
+"backtest/engine.py" = ["T201"]
+# S608 flags f-string SQL. Every interpolated value here comes from a Pydantic-
+# validated cfg/*.yaml path, never from user input or from the dataset itself.
+"datasets/prepare.py" = ["S608", "T201"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

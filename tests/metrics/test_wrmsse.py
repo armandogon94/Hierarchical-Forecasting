@@ -13,6 +13,7 @@ from metrics.scaling import scale_denominator
 from metrics.wrmsse import MetricShapeError, WrmsseAccumulator, rmsse, wrmsse
 
 # ── the hand-worked fixture ───────────────────────────────────────────────────
+# ruff: noqa: ERA001 -- the block below is an arithmetic derivation, not dead code
 #
 # Two bottom series A, B and their total T. h = 2.
 #

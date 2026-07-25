@@ -16,6 +16,8 @@ See docs/adr/0009.
 from __future__ import annotations
 
 import argparse
+import json
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -26,6 +28,7 @@ from numpy.typing import NDArray
 
 from cfg.schema import WorkflowConfig, load_workflow
 from datasets.folds import Fold, RollingOrigin, assert_no_overlap
+from hierarchy.aggregate import load_items
 from hierarchy.build import build_all
 from hierarchy.spec import HierarchySpec
 from hierarchy.weights import load_weights
@@ -41,7 +44,35 @@ log = get_logger(__name__)
 
 # Importing these modules is what populates the registry. Explicit, so the failure
 # mode is an unused-import lint rather than a silently empty registry.
-import models.baselines  # noqa: F401,E402  -- registry side-effect import
+
+
+@dataclass(frozen=True, slots=True)
+class FeatureContext:
+    """What a feature-building model needs, INJECTED by the engine.
+
+    Models never open a data file themselves. If they could, they could read past
+    their own cutoff, and the leakage guarantee would rest on discipline instead of
+    on structure.
+    """
+
+    cfg: WorkflowConfig
+    items: Any
+    bottom_ids: tuple[str, ...]
+    horizon: int
+    n_origins: int
+    origin_stride: int
+
+
+def load_hp_grids(paths: list[str]) -> dict[str, dict[str, Any]]:
+    """Merge one or more cfg/hp_*.json grids, keyed by REGISTRY name."""
+    grid: dict[str, dict[str, Any]] = {}
+    for path in paths:
+        p = Path(path)
+        if not p.is_file():
+            msg = f"hyperparameter file not found: {path}"
+            raise FileNotFoundError(msg)
+        grid.update(json.loads(p.read_text(encoding="utf-8")))
+    return grid
 
 
 class BudgetExceededError(RuntimeError):
@@ -155,6 +186,7 @@ def run(
     model_names: list[str] | None = None,
     *,
     resume_from: Path | None = None,
+    hp_files: list[str] | None = None,
 ) -> Path:
     """Run the full rolling-origin backtest for ``model_names``. Returns the run dir."""
     set_seed(cfg.SEED)
@@ -166,6 +198,16 @@ def run(
     weights_path = Path(cfg.DATA.PROCESSED_DIR) / "weights.parquet"
     spec, s, _report = build_all(config_path)
     weights = load_weights(weights_path)
+
+    hp_grid = load_hp_grids(hp_files or [])
+    fctx = FeatureContext(
+        cfg=cfg,
+        items=load_items(cfg),
+        bottom_ids=spec.bottom_ids,
+        horizon=cfg.BACKTEST.HORIZON,
+        n_origins=cfg.FEATURES.N_ORIGINS,
+        origin_stride=cfg.FEATURES.ORIGIN_STRIDE,
+    )
 
     origin = RollingOrigin.from_config(cfg)
     folds = origin.folds()
@@ -202,7 +244,9 @@ def run(
         fold_compute: list[dict[str, Any]] = []
 
         for name in names:
-            model = create_model(name, hp={}, seed=cfg.SEED)
+            model = create_model(name, hp=hp_grid.get(name, {}), seed=cfg.SEED)
+            if hasattr(model, "bind_context"):
+                model.bind_context(fctx)
             yhat_bottom, fit_s, predict_s, rss = run_model_on_fold(
                 model, ctx, fold, cfg.BACKTEST.PER_MODEL_BUDGET_S
             )
@@ -252,18 +296,36 @@ def run(
     return run_dir
 
 
+METRIC_KEY = ("model", "reconciler", "fold", "level")
+COMPUTE_KEY = ("model", "fold")
+
+
+def _merge(
+    existing: list[dict[str, Any]], fresh: list[dict[str, Any]], key: tuple[str, ...]
+) -> list[dict[str, Any]]:
+    """Merge fresh rows over existing ones, keyed by ``key``. Fresh always wins.
+
+    Each stage (baselines, classical, GBM, deep) runs separately and knows only its
+    own models, so publishing must ACCUMULATE. Overwriting here would silently delete
+    the previous stage's rows from the single source of truth -- and the tables would
+    then be regenerated, correctly, from an incomplete file.
+    """
+    merged = {tuple(r[k] for k in key): r for r in existing}
+    merged.update({tuple(r[k] for k in key): r for r in fresh})
+    return sorted(merged.values(), key=lambda r: tuple(str(r[k]) for k in key))
+
+
 def _publish(run_dir: Path, cfg: WorkflowConfig) -> None:
-    """Copy the run's deterministic metrics to the committed ``reports/`` location."""
-    rows = read_jsonl(run_dir / "metrics.jsonl")
-    rows.sort(key=lambda r: (r["model"], r["reconciler"], r["fold"], r["level"]))
+    """Merge this run's deterministic metrics into the committed ``reports/`` files."""
     out = Path(cfg.RESULTS.METRICS_FILE)
     out.parent.mkdir(parents=True, exist_ok=True)
+    rows = _merge(read_jsonl(out), read_jsonl(run_dir / "metrics.jsonl"), METRIC_KEY)
     out.unlink(missing_ok=True)
     append_jsonl(out, rows)
 
-    comp = read_jsonl(run_dir / "compute.jsonl")
-    comp.sort(key=lambda r: (r["model"], r["fold"]))
-    cpath = out.parent / ("compute.jsonl" if cfg.DATA.DATASET == "m5-full" else "compute_sample.jsonl")
+    suffix = "compute.jsonl" if cfg.DATA.DATASET == "m5-full" else "compute_sample.jsonl"
+    cpath = out.parent / suffix
+    comp = _merge(read_jsonl(cpath), read_jsonl(run_dir / "compute.jsonl"), COMPUTE_KEY)
     cpath.unlink(missing_ok=True)
     append_jsonl(cpath, comp)
 
@@ -274,13 +336,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-c", "--config", default="cfg/workflow_m5_full.yaml")
     ap.add_argument("-m", "--models", default=None, help="comma-separated model names")
     ap.add_argument("--resume", default=None, help="existing runs/run_N to resume")
+    ap.add_argument(
+        "-p",
+        "--hyperparameters",
+        action="append",
+        default=None,
+        help="cfg/hp_*.json grid; repeatable. Zero hyperparameters live in Python.",
+    )
     args = ap.parse_args(argv)
 
     configure_logging()
     cfg = load_workflow(args.config)
     names = [n.strip() for n in args.models.split(",")] if args.models else None
 
-    run_dir = run(cfg, args.config, names, resume_from=Path(args.resume) if args.resume else None)
+    run_dir = run(
+        cfg,
+        args.config,
+        names,
+        resume_from=Path(args.resume) if args.resume else None,
+        hp_files=args.hyperparameters,
+    )
 
     rows = read_jsonl(run_dir / "metrics.jsonl")
     print(f"\n== backtest -> {run_dir} ==")

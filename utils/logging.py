@@ -17,7 +17,7 @@ _CONFIGURED = False
 
 def configure_logging(level: str = "INFO", *, json_output: bool = False) -> None:
     """Configure structlog process-wide. Idempotent; safe to call from any entrypoint."""
-    global _CONFIGURED  # noqa: PLW0603 -- process-wide config guard, by design
+    global _CONFIGURED
     if _CONFIGURED:
         return
 

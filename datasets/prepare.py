@@ -129,7 +129,8 @@ def unpivot_sales(
         """
     ).fetchone()
     if expect_d_range is not None and (dmin, dmax) != expect_d_range:
-        msg = f"{sales_csv.name} covers d_{dmin}..d_{dmax}, config expects d_{expect_d_range[0]}..d_{expect_d_range[1]}"
+        lo, hi = expect_d_range
+        msg = f"{sales_csv.name} covers d_{dmin}..d_{dmax}, config expects d_{lo}..d_{hi}"
         raise DayRangeError(msg)
     return {
         "path": str(out),

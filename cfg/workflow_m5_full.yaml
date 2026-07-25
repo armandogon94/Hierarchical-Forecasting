@@ -27,6 +27,10 @@ BACKTEST:
   HOLDOUT_NAME: holdout
   PER_MODEL_BUDGET_S: 1500      # 25 min hard per-stage cap (Appendix A5.1)
 
+FEATURES:
+  N_ORIGINS: 8       # historical origins stacked into the LightGBM training frame
+  ORIGIN_STRIDE: 28     # days apart; 28 keeps each origin's target window disjoint
+
 MODEL:
   NAMES: [AllZeros, Naive, SeasonalNaive]
   ACCELERATOR: cpu              # ADR 0007 -- the PUBLISHED number is always CPU

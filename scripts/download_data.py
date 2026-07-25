@@ -104,9 +104,11 @@ def extract(archive: Path, out_dir: Path) -> list[str]:
     with zipfile.ZipFile(archive) as zf:
         names = [n for n in zf.namelist() if not n.endswith("/")]
         if len(names) != EXPECTED_MEMBERS:
-            msg = f"expected {EXPECTED_MEMBERS} files in {archive.name}, found {len(names)}: {names}"
+            msg = (
+                f"expected {EXPECTED_MEMBERS} files in {archive.name}, found {len(names)}: {names}"
+            )
             raise ArchiveLayoutError(msg)
-        zf.extractall(out_dir)  # noqa: S202 -- member names asserted flat above
+        zf.extractall(out_dir)
     return sorted(names)
 
 

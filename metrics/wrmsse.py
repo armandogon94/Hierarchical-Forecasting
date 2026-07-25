@@ -105,7 +105,9 @@ def wrmsse(
     misalignment.
     """
     levels = np.asarray(level_of_row)
-    if not (y_true.shape[0] == y_pred.shape[0] == scale.shape[0] == weights.shape[0] == levels.shape[0]):
+    if not (
+        y_true.shape[0] == y_pred.shape[0] == scale.shape[0] == weights.shape[0] == levels.shape[0]
+    ):
         msg = (
             f"row-count disagreement: actuals {y_true.shape[0]}, forecasts {y_pred.shape[0]}, "
             f"scales {scale.shape[0]}, weights {weights.shape[0]}, levels {levels.shape[0]}"

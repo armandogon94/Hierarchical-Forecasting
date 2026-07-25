@@ -92,13 +92,20 @@ class BacktestBlock(BaseModel):
 
     @model_validator(mode="after")
     def _cutoffs_are_increasing_and_before_holdout(self) -> BacktestBlock:
-        if self.ROLLING_CUTOFFS != sorted(self.ROLLING_CUTOFFS):
+        if sorted(self.ROLLING_CUTOFFS) != self.ROLLING_CUTOFFS:
             msg = f"ROLLING_CUTOFFS must be ascending, got {self.ROLLING_CUTOFFS}"
             raise ValueError(msg)
         if self.ROLLING_CUTOFFS and max(self.ROLLING_CUTOFFS) > self.HOLDOUT_CUTOFF:
             msg = "every rolling cutoff must be <= HOLDOUT_CUTOFF"
             raise ValueError(msg)
         return self
+
+
+class FeaturesBlock(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    N_ORIGINS: int = Field(ge=1)  # historical origins stacked into the training frame
+    ORIGIN_STRIDE: int = Field(ge=1)  # days between consecutive origins
 
 
 class ModelBlock(BaseModel):
@@ -135,6 +142,7 @@ class WorkflowConfig(BaseModel):
     DATA: DataBlock
     HIERARCHY: HierarchyBlock
     BACKTEST: BacktestBlock
+    FEATURES: FeaturesBlock
     MODEL: ModelBlock
     RECONCILIATION: ReconciliationBlock
     RESULTS: ResultsBlock

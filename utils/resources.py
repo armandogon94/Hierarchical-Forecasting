@@ -54,13 +54,13 @@ class ResourceMonitor:
 
     def _sample_once(self) -> float:
         """Return current RSS in GB, counting children (DuckDB spills, torch workers)."""
-        total = self._proc.memory_info().rss
+        total: int = self._proc.memory_info().rss
         for child in self._proc.children(recursive=True):
             try:
                 total += child.memory_info().rss
-            except (psutil.NoSuchProcess, psutil.AccessDenied):  # noqa: PERF203
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
                 continue  # a child that exited mid-sample contributes nothing
-        return total / 1024**3
+        return float(total) / 1024**3
 
     def _loop(self) -> None:
         while not self._stop.wait(self.interval_s):

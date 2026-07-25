@@ -147,9 +147,7 @@ def verify_against_official(
     atol = cfg.HIERARCHY.WEIGHT_PARITY_ATOL
     max_abs = float(diff.max())
 
-    level_sums = {
-        lv.level: float(weights[spec.level_slice(lv.level)].sum()) for lv in spec.levels
-    }
+    level_sums = {lv.level: float(weights[spec.level_slice(lv.level)].sum()) for lv in spec.levels}
 
     return WeightParityReport(
         n_rows=joined.height,

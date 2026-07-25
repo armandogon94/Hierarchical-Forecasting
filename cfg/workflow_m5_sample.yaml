@@ -31,6 +31,10 @@ BACKTEST:
   HOLDOUT_NAME: holdout
   PER_MODEL_BUDGET_S: 60
 
+FEATURES:
+  N_ORIGINS: 4       # historical origins stacked into the LightGBM training frame
+  ORIGIN_STRIDE: 28     # days apart; 28 keeps each origin's target window disjoint
+
 MODEL:
   NAMES: [AllZeros, Naive, SeasonalNaive]
   ACCELERATOR: cpu
