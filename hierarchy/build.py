@@ -20,6 +20,7 @@ from hierarchy.summing_matrix import build_s
 from hierarchy.weights import (
     WeightParityReport,
     assert_parity,
+    cache_weights_for_cutoff,
     compute_weights,
     dollar_sales_bottom,
     save_weights,
@@ -52,6 +53,7 @@ def build_all(config_path: str) -> tuple[HierarchySpec, sp.csr_matrix, WeightPar
     assert_parity(report)
 
     save_weights(Path(cfg.DATA.PROCESSED_DIR) / "weights.parquet", spec, weights)
+    cache_weights_for_cutoff(cfg, cutoff, weights)
     sp.save_npz(Path(cfg.DATA.PROCESSED_DIR) / "summing_matrix.npz", s.tocoo())
     return spec, s, report
 

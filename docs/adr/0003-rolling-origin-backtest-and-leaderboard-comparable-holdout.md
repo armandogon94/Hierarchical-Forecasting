@@ -24,6 +24,20 @@ test window. It has already earned its keep — it caught a real bug in the samp
 where the last rolling cutoff equalled the holdout cutoff, so fold 4 and the holdout were
 scoring the same 28 days.
 
+Evaluation weights are also origin-local. A fold ending at `d_C` is scored with dollar
+sales over `d_(C-27)..d_C`, never with the final holdout vector. The official
+`d_1914..d_1941` vector remains the blocking Walmart parity gate and is exactly the
+holdout special case. `ScoringContext` carries this window as data, and
+`build_context()` crashes unless it is the configured trailing window ending at that
+fold's `train_end`. The values and window travel together as a read-only
+`CutoffWeightVector`; an untagged loaded array is rejected.
+
+Every metric row records `weight_window_start` and `weight_window_end`; each vector is
+persisted as `data/processed/weights_d<cutoff>.parquet`. This makes the causal invariant
+auditable after the process exits instead of relying on a caller's memory.
+Resume markers and the bulk metrics publisher validate that provenance before reusing
+or publishing any row, so a pre-fix run cannot silently re-enter the reports.
+
 ## Consequences
 
 - Every headline number is reported as `holdout` **and** `4-fold mean ± std`.
@@ -34,3 +48,10 @@ scoring the same 28 days.
   the M5 community has collectively seen this window. Stated in the README limitations.
 - Holdout actuals live in a physically separate Parquet file (`holdout_long.parquet`) that
   only the evaluator opens, so a feature builder cannot reach them by accident.
+- MEASURED on `cfg/workflow_m5_full.yaml`, the L1 distances between the formerly reused
+  `d_1941` vector and the correct fold-local vectors are `1.405805018808`,
+  `1.381846486220`, `1.110640830988`, and `0.858547568225` for folds 1–4. The holdout
+  distance is exactly `0.0`.
+- Rolling and reconciliation metrics written before this invariant was implemented must
+  be rescored. That rescore is a separate operation because it trains models and is not
+  part of this corrective code slice.

@@ -17,7 +17,7 @@ from pathlib import Path
 # (packages-at-root house style), so first-party imports need the root added here.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from backtest.engine import COMPUTE_KEY, METRIC_KEY, _merge
+from backtest.engine import COMPUTE_KEY, METRIC_KEY, _merge, assert_metric_weight_provenance
 from cfg.schema import load_workflow
 from utils.runs import append_jsonl, read_jsonl, report_companion_path
 
@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
 
     metrics = [r for r in metrics if r["dataset"] == cfg.DATA.DATASET]
     compute = [r for r in compute if r["dataset"] == cfg.DATA.DATASET]
+    assert_metric_weight_provenance(cfg, metrics, source=str(cfg.RESULTS.RUNS_DIR))
 
     out = Path(cfg.RESULTS.METRICS_FILE)
     out.unlink(missing_ok=True)

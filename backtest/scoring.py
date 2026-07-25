@@ -17,6 +17,7 @@ from cfg.schema import WorkflowConfig
 from datasets.folds import Fold
 from hierarchy.aggregate import actuals_panel, aggregate, train_panel
 from hierarchy.spec import HierarchySpec
+from hierarchy.weights import CutoffWeightVector, weight_window_for_cutoff
 from metrics.scaling import scale_denominator, usable_mask
 from metrics.wrmsse import WrmsseResult, wrmsse
 
@@ -24,6 +25,34 @@ from metrics.wrmsse import WrmsseResult, wrmsse
 # working array, so the whole stage stays around 1 GB instead of spiking to 1.5 GB
 # for a single vectorised call. Chunking costs nothing measurable here.
 _SCALE_CHUNK = 5_000
+
+
+class WeightWindowMismatchError(RuntimeError):
+    """A fold is being scored with weights derived from a different origin."""
+
+
+def assert_weight_window_matches_fold(
+    cfg: WorkflowConfig,
+    fold: Fold,
+    weights: NDArray[np.float64],
+) -> tuple[int, int]:
+    """Crash unless weights use the configured trailing window at this fold's origin."""
+    if not isinstance(weights, CutoffWeightVector):
+        msg = (
+            f"{fold.name}: weights have no recorded dollar-sales window; "
+            "use weights_for_cutoff() rather than an untagged or loaded array"
+        )
+        raise WeightWindowMismatchError(msg)
+    weight_window = weights.weight_window
+    expected = weight_window_for_cutoff(cfg, fold.train_end)
+    if weight_window != expected:
+        msg = (
+            f"{fold.name}: weight window d_{weight_window[0]}..d_{weight_window[1]} "
+            f"does not match required fold-local window d_{expected[0]}..d_{expected[1]} "
+            f"ending at train_end={fold.train_end}"
+        )
+        raise WeightWindowMismatchError(msg)
+    return weight_window
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +63,7 @@ class ScoringContext:
     spec: HierarchySpec
     s: sp.csr_matrix
     weights: NDArray[np.float64]
+    weight_window: tuple[int, int]
     scale: NDArray[np.float64]
     level_of_row: NDArray[np.int_]
     y_true_all: NDArray[np.int32]
@@ -90,6 +120,7 @@ def build_context(
     Parquet file, so a fold whose test window is inside the training range cannot
     accidentally pull them in.
     """
+    weight_window = assert_weight_window_matches_fold(cfg, fold, weights)
     y_train = train_panel(cfg, spec, fold.train_end)
     scale = aggregate_scale(s, y_train)
     test = fold.test_days
@@ -100,6 +131,7 @@ def build_context(
         spec=spec,
         s=s,
         weights=weights,
+        weight_window=weight_window,
         scale=scale,
         level_of_row=np.asarray(spec.level_of_row()),
         y_true_all=y_true_all,

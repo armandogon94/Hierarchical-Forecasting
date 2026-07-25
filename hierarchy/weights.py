@@ -18,6 +18,7 @@ is 3,900,976.02, matching the official file's per-level ``Dollar_Sales`` total.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import fsum
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,59 @@ from hierarchy.spec import HierarchySpec, series_frame
 
 class WeightParityError(RuntimeError):
     """Recomputed weights disagree with the official file beyond tolerance."""
+
+
+class WeightWindowError(ValueError):
+    """A requested dollar-sales window extends before the first dataset day."""
+
+
+class CutoffWeightVector(np.ndarray):
+    """Read-only weight vector carrying the dollar-sales window that produced it."""
+
+    weight_window: tuple[int, int]
+
+    def __new__(
+        cls,
+        values: NDArray[np.float64],
+        weight_window: tuple[int, int],
+    ) -> CutoffWeightVector:
+        obj = np.asarray(values, dtype=np.float64).view(cls)
+        obj.weight_window = weight_window
+        obj.setflags(write=False)
+        return obj
+
+    def __array_finalize__(self, source: object) -> None:
+        if source is not None and hasattr(source, "weight_window"):
+            self.weight_window = source.weight_window
+
+
+_WEIGHTS_CACHE: dict[tuple[str, int, int], CutoffWeightVector] = {}
+
+
+def clear_weights_cache() -> None:
+    """Clear the process-local cutoff-weight cache.
+
+    Tests and long-lived callers can invalidate the cache explicitly; no cache state
+    is hidden in a mutable function default.
+    """
+    _WEIGHTS_CACHE.clear()
+
+
+def cache_weights_for_cutoff(
+    cfg: WorkflowConfig,
+    cutoff: int,
+    weights: NDArray[np.float64],
+) -> CutoffWeightVector:
+    """Prime the cutoff cache with an already-computed, trusted vector.
+
+    ``build_all`` uses this after official parity succeeds so the holdout reuses the
+    exact verified bits instead of repeating a streaming aggregation.
+    """
+    window = weight_window_for_cutoff(cfg, cutoff)
+    tagged = CutoffWeightVector(weights, window)
+    key = (cfg.DATA.DATASET, cutoff, cfg.HIERARCHY.WEIGHT_WINDOW_DAYS)
+    _WEIGHTS_CACHE[key] = tagged
+    return tagged
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,17 +126,27 @@ def dollar_sales_bottom(
     sales = scan_sales_long(cfg).filter((pl.col("d") >= d_from) & (pl.col("d") <= cutoff))
     prices = scan_prices_daily(cfg).filter((pl.col("d") >= d_from) & (pl.col("d") <= cutoff))
 
-    ds = (
+    daily = (
         sales.join(prices, on=["unique_id", "d"], how="inner")
-        .group_by("unique_id")
-        .agg((pl.col("y") * pl.col("sell_price")).sum().alias("dollars"))
+        .select("unique_id", "d", (pl.col("y") * pl.col("sell_price")).alias("dollars"))
+        .sort(["unique_id", "d"])
         .collect(engine="streaming")
     )
 
     idx = {uid: i for i, uid in enumerate(spec.bottom_ids)}
     out = np.zeros(spec.n_bottom, dtype=np.float64)
-    for uid, dollars in ds.iter_rows():
-        out[idx[uid]] = dollars
+    current_uid: str | None = None
+    daily_dollars: list[float] = []
+    for uid, _day, dollars in daily.iter_rows():
+        if uid != current_uid:
+            if current_uid is not None:
+                out[idx[current_uid]] = fsum(daily_dollars)
+            current_uid = uid
+            daily_dollars = [float(dollars)]
+        else:
+            daily_dollars.append(float(dollars))
+    if current_uid is not None:
+        out[idx[current_uid]] = fsum(daily_dollars)
     return out
 
 
@@ -106,6 +170,43 @@ def compute_weights(
             raise WeightParityError(msg)
         weights[sl] = ds_all[sl] / total
     return ds_all, weights
+
+
+def weight_window_for_cutoff(cfg: WorkflowConfig, cutoff: int) -> tuple[int, int]:
+    """Return the configured trailing dollar-sales window ending at ``cutoff``."""
+    window_days = cfg.HIERARCHY.WEIGHT_WINDOW_DAYS
+    start = cutoff - window_days + 1
+    if start < 1:
+        msg = (
+            f"weight window d_{start}..d_{cutoff} starts before d_1 "
+            f"(cutoff={cutoff}, window_days={window_days})"
+        )
+        raise WeightWindowError(msg)
+    return start, cutoff
+
+
+def weights_for_cutoff(
+    cfg: WorkflowConfig,
+    spec: HierarchySpec,
+    s: sp.csr_matrix,
+    cutoff: int,
+) -> CutoffWeightVector:
+    """Compute origin-local WRMSSE weights from the final training window.
+
+    Results are cached by ``(dataset, cutoff, window_days)`` because dollar-sales
+    calculation scans both the sales and price panels. Returned arrays are read-only
+    so one caller cannot corrupt a cached vector for another fold.
+    """
+    weight_window_for_cutoff(cfg, cutoff)
+    window_days = cfg.HIERARCHY.WEIGHT_WINDOW_DAYS
+    key = (cfg.DATA.DATASET, cutoff, window_days)
+    cached = _WEIGHTS_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    ds_bottom = dollar_sales_bottom(cfg, spec, cutoff, window_days)
+    _ds_all, weights = compute_weights(s, ds_bottom, spec)
+    return cache_weights_for_cutoff(cfg, cutoff, weights)
 
 
 def verify_against_official(

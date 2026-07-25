@@ -31,7 +31,7 @@ from datasets.folds import Fold, RollingOrigin, assert_no_overlap
 from hierarchy.aggregate import load_items
 from hierarchy.build import build_all
 from hierarchy.spec import HierarchySpec
-from hierarchy.weights import load_weights
+from hierarchy.weights import save_weights, weight_window_for_cutoff, weights_for_cutoff
 from models.protocols import Forecaster
 from models.registry import create_model, load_all_models
 from utils.logging import configure_logging, get_logger
@@ -79,6 +79,34 @@ class BudgetExceededError(RuntimeError):
     """A model blew its per-model wall-clock budget from ``cfg.BACKTEST.PER_MODEL_BUDGET_S``."""
 
 
+class MetricWeightProvenanceError(RuntimeError):
+    """Metric rows are missing or contradict their fold-local weight provenance."""
+
+
+def assert_metric_weight_provenance(
+    cfg: WorkflowConfig,
+    rows: list[dict[str, Any]],
+    *,
+    source: str,
+) -> None:
+    """Crash if any metric row lacks the exact weight window for its train cutoff."""
+    for row in rows:
+        try:
+            train_end = int(row["train_end"])
+            actual = (int(row["weight_window_start"]), int(row["weight_window_end"]))
+        except (KeyError, TypeError, ValueError) as exc:
+            msg = f"{source}: metric row lacks valid train/weight-window provenance: {row}"
+            raise MetricWeightProvenanceError(msg) from exc
+        expected = weight_window_for_cutoff(cfg, train_end)
+        if actual != expected:
+            msg = (
+                f"{source}: metric row for fold={row.get('fold')!r} records "
+                f"d_{actual[0]}..d_{actual[1]}, expected d_{expected[0]}..d_{expected[1]} "
+                f"for train_end={train_end}"
+            )
+            raise MetricWeightProvenanceError(msg)
+
+
 def metric_rows(
     *,
     model: str,
@@ -89,6 +117,7 @@ def metric_rows(
     device: str,
     coverage: str,
     sha: str,
+    weight_window: tuple[int, int],
 ) -> list[dict[str, Any]]:
     """One deterministic JSONL row per level, plus the fold headline on each row."""
     rows: list[dict[str, Any]] = []
@@ -101,6 +130,8 @@ def metric_rows(
                 "is_holdout": fold.is_holdout,
                 "train_end": fold.train_end,
                 "horizon": fold.horizon,
+                "weight_window_start": weight_window[0],
+                "weight_window_end": weight_window[1],
                 "level": r["level"],
                 "rmsse": round(float(r["rmsse"]), 9),
                 "wrmsse": round(float(result.wrmsse), 9),
@@ -200,9 +231,7 @@ def run(
 
     spec: HierarchySpec
     s: sp.csr_matrix
-    weights_path = Path(cfg.DATA.PROCESSED_DIR) / "weights.parquet"
     spec, s, _report = build_all(config_path)
-    weights = load_weights(weights_path)
 
     hp_grid = load_hp_grids(hp_files or [])
     fctx = FeatureContext(
@@ -234,15 +263,38 @@ def run(
     compute_path = run_dir / "compute.jsonl"
 
     for fold in folds:
+        weights = weights_for_cutoff(cfg, spec, s, fold.train_end)
+        save_weights(
+            Path(cfg.DATA.PROCESSED_DIR) / f"weights_d{fold.train_end}.parquet",
+            spec,
+            weights,
+        )
         marker = run_dir / fold.name / "done.json"
         if marker.exists():
+            completed_rows = [
+                row for row in read_jsonl(metrics_path) if row.get("fold") == fold.name
+            ]
+            if not completed_rows:
+                msg = f"{marker}: completed fold has no metric rows to verify"
+                raise MetricWeightProvenanceError(msg)
+            assert_metric_weight_provenance(
+                cfg,
+                completed_rows,
+                source=str(marker),
+            )
             log.info("engine.fold_skip", fold=fold.name, reason="already complete")
             continue
 
         from backtest.scoring import build_context
 
         log.info("engine.fold_start", fold=fold.name, train_end=fold.train_end)
-        ctx = build_context(cfg, spec, s, weights, fold)
+        ctx = build_context(
+            cfg,
+            spec,
+            s,
+            weights,
+            fold,
+        )
         log.info("engine.context", fold=fold.name, n_usable=ctx.n_usable, n_series=spec.n_series)
 
         fold_metrics: list[dict[str, Any]] = []
@@ -275,6 +327,7 @@ def run(
                     device=model.device,
                     coverage=f"full ({spec.n_series:,})",
                     sha=sha,
+                    weight_window=ctx.weight_window,
                 )
             )
             fold_compute.append(
@@ -324,7 +377,21 @@ def _publish(run_dir: Path, cfg: WorkflowConfig) -> None:
     """Merge this run's deterministic metrics into the committed ``reports/`` files."""
     out = Path(cfg.RESULTS.METRICS_FILE)
     out.parent.mkdir(parents=True, exist_ok=True)
-    rows = _merge(read_jsonl(out), read_jsonl(run_dir / "metrics.jsonl"), METRIC_KEY)
+    fresh = read_jsonl(run_dir / "metrics.jsonl")
+    assert_metric_weight_provenance(cfg, fresh, source=str(run_dir / "metrics.jsonl"))
+    existing = read_jsonl(out)
+    valid_existing: list[dict[str, Any]] = []
+    for row in existing:
+        try:
+            assert_metric_weight_provenance(cfg, [row], source=str(out))
+        except MetricWeightProvenanceError:
+            continue
+        valid_existing.append(row)
+    dropped = len(existing) - len(valid_existing)
+    if dropped:
+        log.warning("engine.drop_legacy_metrics", path=str(out), n_rows=dropped)
+    rows = _merge(valid_existing, fresh, METRIC_KEY)
+    assert_metric_weight_provenance(cfg, rows, source=str(out))
     out.unlink(missing_ok=True)
     append_jsonl(out, rows)
 

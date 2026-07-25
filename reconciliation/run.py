@@ -30,7 +30,7 @@ from cfg.schema import WorkflowConfig, load_workflow
 from datasets.folds import Fold, RollingOrigin
 from hierarchy.build import build_all
 from hierarchy.spec import HierarchySpec
-from hierarchy.weights import load_weights
+from hierarchy.weights import save_weights, weights_for_cutoff
 from reconciliation.bottom_up import BottomUpReference
 from reconciliation.methods import ReconcileOutcome, run_reconciler
 from utils.logging import configure_logging, get_logger
@@ -179,6 +179,8 @@ def reconcile_fold(
                         "delta_vs_base": None,
                         "dataset": cfg.DATA.DATASET,
                         "git_sha": sha,
+                        "weight_window_start": ctx.weight_window[0],
+                        "weight_window_end": ctx.weight_window[1],
                     }
                 )
                 continue
@@ -207,6 +209,8 @@ def reconcile_fold(
                 ),
                 "dataset": cfg.DATA.DATASET,
                 "git_sha": sha,
+                "weight_window_start": ctx.weight_window[0],
+                "weight_window_end": ctx.weight_window[1],
             }
             if not outcome.ran or outcome.forecasts is None:
                 row["wrmsse"] = None
@@ -228,6 +232,7 @@ def reconcile_fold(
                         device="cpu",
                         coverage=outcome.scope,
                         sha=sha,
+                        weight_window=ctx.weight_window,
                     )
                 )
                 log.info(
@@ -268,7 +273,6 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_workflow(args.config)
     sha = git_sha()
     spec, s, _ = build_all(args.config)
-    weights = load_weights(Path(cfg.DATA.PROCESSED_DIR) / "weights.parquet")
 
     run_dirs = matching_runs(cfg, args.run)
     if not run_dirs:
@@ -287,7 +291,19 @@ def main(argv: list[str] | None = None) -> int:
         if not base_forecast_files(run_dirs, fold):
             log.info("reconcile.no_base", fold=fold.name)
             continue
-        ctx = build_context(cfg, spec, s, weights, fold)
+        weights = weights_for_cutoff(cfg, spec, s, fold.train_end)
+        save_weights(
+            Path(cfg.DATA.PROCESSED_DIR) / f"weights_d{fold.train_end}.parquet",
+            spec,
+            weights,
+        )
+        ctx = build_context(
+            cfg,
+            spec,
+            s,
+            weights,
+            fold,
+        )
         m, t = reconcile_fold(
             cfg,
             spec,

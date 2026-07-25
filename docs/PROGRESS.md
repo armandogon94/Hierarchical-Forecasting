@@ -11,6 +11,59 @@ project — **passes at 5.0e-13**.
 
 ---
 
+## Corrective task 28-B — origin-local evaluation weights
+
+**Status:** implementation and focused verification complete on 2026-07-25; not committed and not
+rescored. Baseline `da22881`. Existing untracked Task 28-A synthetic-fixture work was preserved.
+
+**Implemented outcome:** `weights_for_cutoff()` computes and process-locally caches the weight vector
+for the configured trailing window at an arbitrary origin. Both the backtest and reconciliation
+loops compute and persist `weights_d<train_end>.parquet` per scored fold. Every metric and
+reconciliation row records `weight_window_start` / `weight_window_end`, and `build_context()` raises
+`WeightWindowMismatchError` before reading panels if that recorded window is not exactly the
+configured trailing window ending at the fold's `train_end`. The official `d_1941` parity gate in
+`build_all()` remains unchanged and primes the cache with the exact verified vector. The read-only
+`CutoffWeightVector` binds the values to their window so callers cannot pass future weights under a
+local-window label. Completed-fold markers and bulk metric publishing now fail on legacy, missing,
+or mismatched provenance instead of silently republishing pre-fix rows.
+
+**RED evidence captured before implementation:**
+
+- `.venv/bin/python -m pytest tests/hierarchy/test_cutoff_weights.py
+  tests/backtest/test_scoring.py -q` → **2 collection errors**: `WeightWindowError` and
+  `WeightWindowMismatchError` did not exist.
+
+**GREEN evidence:**
+
+- `.venv/bin/python -m pytest tests/hierarchy/test_cutoff_weights.py
+  tests/backtest/test_scoring.py tests/reconciliation/test_weight_provenance.py -q` →
+  **9 passed**.
+- `.venv/bin/python -m ruff check .` → **PASS**.
+- `.venv/bin/python -m ruff format --check .` → **PASS**, 98 files formatted.
+- `.venv/bin/python -m mypy --strict hierarchy metrics reconciliation models/protocols.py` →
+  **PASS**, no issues in 15 source files.
+- `.venv/bin/python -m pytest tests/ -x -q` → **FAIL after 83 passed** at the pre-existing managed
+  sandbox restriction in StatsForecast: `os.sysconf("SC_SEM_NSEMS_MAX")` raises
+  `PermissionError`. No model code or test was weakened to hide this environment failure.
+
+**Measured full-M5 weight drift (`cfg/workflow_m5_full.yaml`):**
+
+| Fold | local window | L1 distance vs verified `d_1941` weights |
+|---|---|---:|
+| `fold_1` | `d_1802..d_1829` | 1.405805018808 |
+| `fold_2` | `d_1830..d_1857` | 1.381846486220 |
+| `fold_3` | `d_1858..d_1885` | 1.110640830988 |
+| `fold_4` | `d_1886..d_1913` | 0.858547568225 |
+| `holdout` | `d_1914..d_1941` | 0.000000000000 |
+
+**Known issue / rescore boundary:** all previously written rolling-fold and reconciliation metrics
+predate this fix and therefore do not carry the new provenance fields; rolling-fold scores used the
+future-derived `d_1941` vector. Do not treat those historical fold means or reconciliation deltas as
+valid. Rescoring is intentionally a separate task; this corrective slice did not train LightGBM,
+run the full backtest, start Docker, or rewrite published results.
+
+---
+
 ## 0. Task 28-A — restricted-fixture publication blocker
 
 **Status:** implementation and pipeline verification complete on 2026-07-25; the required Git-index
@@ -129,8 +182,9 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
 - [x] `reports/RESULTS.md` states plainly that reconciliation did not help, with exact deltas
 - [ ] **Reduced 84-series fallback hierarchy NOT run.** `RECONCILIATION.REDUCED_LEVELS` is
   configured; no code path builds the reduced `S` yet.
-- [ ] `tests/reconciliation/` — **NOT WRITTEN.** The parity check and coherence check were run as
-  scripts and their results are in the commit log, but there is no committed test file.
+- [ ] Reconciliation parity/coherence tests are **NOT WRITTEN**. Corrective task 28-B added
+  `tests/reconciliation/test_weight_provenance.py`, but the prior script-only parity and coherence
+  checks still need dedicated regression tests.
 
 ### ❌ Slice 6 — Global neural model + MPS-vs-CPU benchmark — **NOT STARTED**
 - [ ] `models/deep.py` does not exist. `registry.load_all_models()` already tolerates its
@@ -304,8 +358,10 @@ and inspect the staged diff. Do not commit or publish until `git ls-files data/s
 `git ls-files data/synthetic` lists the seven generator-owned fixture files, and the regression
 test passes.
 
-After Task 28-A is complete, resume the prior next action: wire the §0 leakage tripwire, then add
-the engine-restart test, reconciliation tests, Docker verification, and slice 6.
+After Task 28-A is complete, review and commit corrective task 28-B, then run a separate full
+rescore so every rolling-fold and reconciliation metric is regenerated with its recorded
+fold-local window. Only after that rescore should the prior next action resume: wire the §0 leakage
+tripwire, then add the engine-restart test, reconciliation tests, Docker verification, and slice 6.
 
 ---
 
@@ -324,6 +380,8 @@ the engine-restart test, reconciliation tests, Docker verification, and slice 6.
 | `bash -n scripts/verify_fresh_clone.sh` | **PASS** |
 | Task 28-A focused tests except index guard | **PASS: 22 passed, 1 deselected** |
 | `make all-synthetic PY=.venv/bin/python` | **PASS** |
+| Task 28-B focused leakage/provenance tests | **PASS: 9 passed** |
+| Task 28-B full pytest with `-x` | **FAIL after 83 passed** — pre-existing sandbox-denied StatsForecast multiprocessing (`SC_SEM_NSEMS_MAX`) |
 | CI green | **UNVERIFIED** — never run, repo is local-only |
 | `docker build` | **NOT RUN** |
 
