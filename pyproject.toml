@@ -202,6 +202,13 @@ addopts = [
     "--strict-markers",
     "--strict-config",
 ]
+# The repo root must come FIRST on sys.path. Two real collisions made this necessary:
+#   1. mlforecast 1.1.0 ships a top-level `tests` package into site-packages, which
+#      shadows this repo's tests/ and breaks `from tests.conftest import ...`.
+#   2. Without tests/__init__.py, pytest inserts tests/ itself on sys.path and
+#      tests/hierarchy/ becomes importable as the top-level `hierarchy`, shadowing
+#      the real package.
+pythonpath = ["."]
 markers = [
     "slow: needs the full M5 panel; excluded from the <90 s sample smoke run",
     "full_data: requires data/raw/m5/ — skipped when absent, never silently passed",
@@ -226,3 +233,7 @@ exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
 # ─────────────────────────────────────────────────────────────────────────────
 [tool.uv]
 default-groups = ["dev"]
+# Not installed into site-packages: the numbered entrypoints are run from the repo
+# root (packages-at-root house style), and an installed copy silently shadows the
+# working tree with a stale build.
+package = false

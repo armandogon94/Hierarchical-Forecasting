@@ -1,0 +1,94 @@
+"""Every cfg file validates against the Pydantic schema. A typo fails at LOAD."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from cfg.schema import load_hierarchy_config, load_workflow
+
+WORKFLOWS = sorted(Path("cfg").glob("workflow_*.yaml"))
+
+
+def test_there_is_at_least_one_workflow_config() -> None:
+    assert WORKFLOWS, "cfg/workflow_*.yaml is missing"
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_workflow_config_validates(path: Path) -> None:
+    load_workflow(path)
+
+
+def test_hierarchy_config_validates_and_declares_twelve_levels() -> None:
+    cfg = load_hierarchy_config("cfg/hierarchy_m5.yaml")
+    assert len(cfg.levels) == 12
+    assert sum(lv.n_series for lv in cfg.levels) == 42_840
+
+
+def test_level_11_is_keyed_state_then_item() -> None:
+    """The gotcha that misaligns 9,147 series. Pinned by a test, not a comment."""
+    cfg = load_hierarchy_config("cfg/hierarchy_m5.yaml")
+    assert cfg.levels[10].keys == ["state_id", "item_id"]
+
+
+def test_level_12_is_keyed_item_then_store() -> None:
+    cfg = load_hierarchy_config("cfg/hierarchy_m5.yaml")
+    assert cfg.levels[11].keys == ["item_id", "store_id"]
+
+
+def test_full_and_sample_configs_have_the_SAME_SHAPE() -> None:
+    """The sample config must exercise the same code paths, not a reduced subset."""
+    full = load_workflow("cfg/workflow_m5_full.yaml").model_dump()
+    sample = load_workflow("cfg/workflow_m5_sample.yaml").model_dump()
+    assert set(full) == set(sample)
+    for block in full:
+        if isinstance(full[block], dict):
+            assert set(full[block]) == set(sample[block]), block
+
+
+def test_full_config_uses_weights_evaluation_not_validation() -> None:
+    """Using the validation weights is one of three named causes of a fake score."""
+    cfg = load_workflow("cfg/workflow_m5_full.yaml")
+    assert cfg.DATA.WEIGHTS_FILE == "weights_evaluation.csv"
+
+
+def test_sample_config_writes_to_a_different_metrics_file() -> None:
+    """AC #16 support: sample numbers must not even land in the same file."""
+    full = load_workflow("cfg/workflow_m5_full.yaml")
+    sample = load_workflow("cfg/workflow_m5_sample.yaml")
+    assert sample.RESULTS.METRICS_FILE != full.RESULTS.METRICS_FILE
+    assert sample.DATA.DATASET == "m5-sample"
+    assert full.DATA.DATASET == "m5-full"
+
+
+def test_an_unknown_key_is_rejected(tmp_path: Path) -> None:
+    raw = yaml.safe_load(Path("cfg/workflow_m5_full.yaml").read_text(encoding="utf-8"))
+    raw["DATA"]["TYPOED_KEY"] = 1
+    p = tmp_path / "bad.yaml"
+    p.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_workflow(p)
+
+
+def test_descending_cutoffs_are_rejected(tmp_path: Path) -> None:
+    raw = yaml.safe_load(Path("cfg/workflow_m5_full.yaml").read_text(encoding="utf-8"))
+    raw["BACKTEST"]["ROLLING_CUTOFFS"] = [1913, 1829]
+    p = tmp_path / "bad.yaml"
+    p.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(ValidationError, match="ascending"):
+        load_workflow(p)
+
+
+@pytest.mark.parametrize("path", sorted(Path("cfg").glob("hp_*.json")), ids=lambda p: p.name)
+def test_hyperparameter_grids_are_dicts_of_lists(path: Path) -> None:
+    """Dict-of-lists, cross-producted at runtime (house style §1.2 dialect A)."""
+    grid = json.loads(path.read_text(encoding="utf-8"))
+    assert isinstance(grid, dict) and grid
+    for model, params in grid.items():
+        assert isinstance(params, dict), model
+        for k, v in params.items():
+            assert isinstance(v, list) and v, f"{model}.{k} must be a non-empty list"

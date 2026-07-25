@@ -1,0 +1,15 @@
+{
+  "N-HiTS": {
+    "input_size": [56],
+    "max_steps": [300],
+    "learning_rate": [0.001],
+    "batch_size": [64],
+    "windows_batch_size": [256],
+    "n_blocks": [[1, 1, 1]],
+    "mlp_units": [[[128, 128], [128, 128], [128, 128]]],
+    "n_pool_kernel_size": [[2, 2, 1]],
+    "n_freq_downsample": [[4, 2, 1]],
+    "scaler_type": ["standard"],
+    "val_check_steps": [100]
+  }
+}
