@@ -170,3 +170,6 @@ Thumbs.db
 #   uv run python scripts/fetch_sample.py
 data/sample/*.parquet
 data/raw/
+# VPS topology + port inventory — local only, never published (discloses private project names)
+PORT-MAP.md
+PORTS.md
