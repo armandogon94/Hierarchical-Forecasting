@@ -208,6 +208,154 @@ M5 solution forecasts at the bottom and aggregates upward.
 ## Repository Structure
 
 <!-- TABLE:tree -->
+```text
+Hierarchical-Demand-Forecasting/
+├── .dockerignore
+├── .gitignore
+├── .pre-commit-config.yaml
+├── .python-version                                 # 3.12
+├── 00_prepare_data.py                              # shim -> datasets/prepare.py
+├── 01_build_hierarchy.py                           # shim -> hierarchy/build.py  (S, weights, PARITY GATE)
+├── 02_backtest_baselines.py                        # shim -> backtest/engine.py
+├── 03_train_gbm.py                                 # shim -> models/gbm.py
+├── 05_reconcile.py                                 # shim -> reconciliation/run.py
+├── Dockerfile
+├── LICENSE                                         # MIT + NOTE: code only, not the M5 data
+├── Makefile                                        # setup|data|hierarchy|backtest|gbm|reconcile|report|figures|test|verify|all
+├── README.md                                       # single narrative entrypoint; every table is GENERATED
+├── docker-compose.yml
+├── pyproject.toml                                  # uv-managed, requires-python >=3.12, ruff+mypy+pytest config
+├── uv.lock                                         # committed exact resolution
+├── .github/
+│   └── workflows/  (2 files)
+├── backtest/                                       # rolling-origin driver, restartable per fold
+│   ├── __init__.py
+│   ├── engine.py
+│   ├── leakage.py                                  # sentinel injector: test AND live assertion
+│   └── scoring.py
+├── cfg/                                            # ALL configuration, ZERO code
+│   ├── hierarchy_m5.yaml                           # the 12 levels declared as DATA
+│   ├── hierarchy_sample.yaml
+│   ├── hierarchy_synthetic.yaml
+│   ├── hp_classical.json
+│   ├── hp_lightgbm.json
+│   ├── hp_nhits.json
+│   ├── schema.py                                   # Pydantic models; a typo fails at LOAD, not hour 2
+│   ├── workflow_m5_full.yaml
+│   ├── workflow_m5_sample.yaml
+│   └── workflow_synthetic.yaml
+├── data/                                           # M5 local-only; synthetic/ is the committed offline fixture
+│   ├── README.md
+│   └── synthetic/  (7 files)
+├── datasets/                                       # raw file -> model input. No model logic, no metrics.
+│   ├── __init__.py
+│   ├── folds.py                                    # index math ONLY -- that is why it cannot leak
+│   ├── panel.py                                    # unique_id = item_id||'_'||store_id lives HERE
+│   └── prepare.py
+├── docs/                                           # architecture, ADRs, diagrams, PROGRESS
+│   ├── PROGRESS.md
+│   ├── adr/  (13 files)
+│   ├── architecture.md
+│   ├── diagrams/  (6 files)
+│   ├── ports.example.md
+│   └── specs/
+│       └── origin-weight-rescore.md
+├── features/                                       # leak-safe: every function takes an explicit cutoff_day
+│   ├── __init__.py
+│   ├── build.py
+│   ├── calendar.py
+│   ├── lags.py
+│   └── prices.py
+├── hierarchy/                                      # the 12-level structure. The intellectual core.
+│   ├── __init__.py
+│   ├── aggregate.py
+│   ├── build.py
+│   ├── spec.py
+│   ├── summing_matrix.py                           # scipy CSR 42,840 x 30,490, 365,880 nnz, never dense
+│   └── weights.py                                  # official weights recomputed + VERIFIED to 5.0e-13
+├── metrics/                                        # stateful accumulators. Never reads a file.
+│   ├── __init__.py
+│   ├── scaling.py                                  # RMSSE denominator -- TRAIN-ONLY, from first non-zero sale
+│   └── wrmsse.py                                   # per-series -> per-level weighted -> UNWEIGHTED mean of 12
+├── models/                                         # BASE forecasters only. No reconciliation, no metrics, no CV.
+│   ├── __init__.py
+│   ├── baselines.py
+│   ├── gbm.py                                      # global LightGBM, objective=tweedie, direct AND recursive
+│   ├── protocols.py                                # the Forecaster Protocol; mypy --strict enforced
+│   └── registry.py
+├── reconciliation/                                 # coherence layer, same Protocol shape as a model
+│   ├── __init__.py
+│   ├── bottom_up.py                                # own ~30-line impl = the PARITY ORACLE
+│   ├── coherence.py                                # asserts ||S y_b - y_a||inf at RUNTIME
+│   ├── methods.py
+│   └── run.py
+├── reports/                                        # RESULTS.md + metrics.jsonl (the single source of numbers)
+│   ├── RESULTS.md
+│   ├── compute.jsonl
+│   ├── compute_sample.jsonl
+│   ├── figures/  (5 files)
+│   ├── metrics.jsonl                               # COMMITTED. Every published number comes from here.
+│   ├── metrics_sample.jsonl
+│   ├── reconciliation.jsonl
+│   └── reconciliation_sample.jsonl
+├── scripts/                                        # download, local sample, synthetic fixture, tables, figures, verifier
+│   ├── __init__.py
+│   ├── capture_screenshots.py
+│   ├── check_results_table.py
+│   ├── check_tree.py
+│   ├── download_data.py
+│   ├── fetch_sample.py
+│   ├── make_sample.py
+│   ├── make_synthetic_retail.py
+│   ├── publish_metrics.py
+│   ├── rescore_origin_weights.py
+│   └── verify_fresh_clone.sh
+├── tests/                                          # MIRRORS the source tree
+│   ├── __init__.py
+│   ├── conftest.py
+│   ├── test_config.py
+│   ├── backtest/
+│   │   ├── __init__.py
+│   │   └── test_scoring.py
+│   ├── datasets/
+│   │   ├── __init__.py
+│   │   └── test_folds.py
+│   ├── features/
+│   │   ├── __init__.py
+│   │   └── test_leakage.py
+│   ├── hierarchy/
+│   │   ├── __init__.py
+│   │   ├── test_aggregate.py
+│   │   ├── test_cutoff_weights.py
+│   │   ├── test_summing_matrix.py
+│   │   └── test_weights.py
+│   ├── metrics/
+│   │   ├── __init__.py
+│   │   ├── test_scaling.py
+│   │   └── test_wrmsse.py
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── test_protocol_conformance.py
+│   ├── reconciliation/
+│   │   ├── __init__.py
+│   │   └── test_weight_provenance.py
+│   ├── scripts/
+│   │   ├── __init__.py
+│   │   ├── test_check_results_table.py
+│   │   ├── test_make_synthetic_retail.py
+│   │   ├── test_publish_metrics.py
+│   │   └── test_rescore_origin_weights.py
+│   └── utils/
+│       ├── __init__.py
+│       └── test_resources.py
+└── utils/                                          # runs, provenance, logging, seeding, memory guard, plots
+    ├── __init__.py
+    ├── logging.py
+    ├── resources.py                                # peak-RSS sampler + HARD 20 GB guard
+    ├── run_meta.py
+    ├── runs.py
+    └── seeding.py
+```
 <!-- /TABLE:tree -->
 
 ---
