@@ -1,0 +1,54 @@
+# IDENTICAL SHAPE to workflow_m5_full.yaml, pointed at the committed synthetic fixture.
+# This is what CI, the fresh-clone verifier, and the README quickstart run offline.
+#
+# Numbers produced from this config carry DATASET: synthetic and are REFUSED by
+# scripts/check_results_table.py. They exercise the pipeline; they are not M5 results.
+
+DATA:
+  DATASET: synthetic
+  RAW_DIR: data/synthetic
+  INTERIM_DIR: data/synthetic
+  PROCESSED_DIR: data/synthetic
+  SALES_FILE: sales_long.parquet
+  CALENDAR_FILE: calendar.parquet
+  PRICES_FILE: prices_daily.parquet
+  WEIGHTS_FILE: weights_evaluation.parquet
+  HOLDOUT_ACTUALS_FILE: holdout_long.parquet
+  N_TRAIN_DAYS: 772
+  DUCKDB_MEMORY_LIMIT: 2GB
+  DUCKDB_TEMP_DIR: ./.duckdb_tmp
+
+HIERARCHY:
+  SPEC_FILE: cfg/hierarchy_synthetic.yaml
+  WEIGHT_WINDOW_DAYS: 28
+  WEIGHT_PARITY_ATOL: 1.0e-6
+
+BACKTEST:
+  HORIZON: 28
+  ROLLING_CUTOFFS: [660, 688, 716, 744]
+  HOLDOUT_CUTOFF: 772
+  HOLDOUT_NAME: holdout
+  PER_MODEL_BUDGET_S: 60
+
+FEATURES:
+  N_ORIGINS: 4
+  ORIGIN_STRIDE: 28
+
+MODEL:
+  NAMES: [AllZeros, Naive, SeasonalNaive]
+  ACCELERATOR: cpu
+  AUTOETS_MAX_LEVEL: 9
+
+RECONCILIATION:
+  METHODS: [BottomUp, MinTrace-ols]
+  COHERENCE_ATOL: 1.0e-6
+  MEMORY_CEILING_GB: 20.0
+  REDUCED_LEVELS: [1, 2, 3, 9]
+
+RESULTS:
+  RUNS_DIR: runs
+  REPORTS_DIR: reports
+  METRICS_FILE: reports/metrics_synthetic.jsonl
+  SUSPICIOUS_WRMSSE_BELOW: 0.0
+
+SEED: 1337

@@ -1,0 +1,68 @@
+{
+  "generator": "scripts/make_synthetic_retail.py",
+  "seed": 1337,
+  "contains_m5_data": false,
+  "redistribution": "freely redistributable",
+  "purpose": "offline tests, CI, fresh-clone verification, and quickstart",
+  "dataset_label": "synthetic",
+  "results_policy": "refused by scripts/check_results_table.py",
+  "shape": {
+    "states": 3,
+    "stores": 10,
+    "categories": 3,
+    "departments": 7,
+    "items": 20,
+    "bottom_series": 200,
+    "days": 800,
+    "train_days": 772,
+    "holdout_days": 28,
+    "cardinalities": [
+      1,
+      3,
+      10,
+      3,
+      7,
+      9,
+      21,
+      30,
+      70,
+      20,
+      60,
+      200
+    ]
+  },
+  "dynamics": {
+    "measured_zero_rate": 0.6318375,
+    "staggered_launches": true,
+    "weekly_seasonality": true,
+    "slow_trend": true,
+    "persistent_intermittency": true
+  },
+  "files": {
+    "calendar.parquet": {
+      "bytes": 9363,
+      "sha256": "0b55657ab291623c7fac429215237bb1d390fea2f9aa71510300404027a172c9"
+    },
+    "holdout_long.parquet": {
+      "bytes": 3250,
+      "sha256": "088269ee26f6d09169d9883c874f9be8c84c8dc1f14f5507bb30730ca93d4ab7"
+    },
+    "items.parquet": {
+      "bytes": 3161,
+      "sha256": "8d10a108d3999ae285cac7a20b1bb503a972ca97b479e8cf343be33f65511dd3"
+    },
+    "prices_daily.parquet": {
+      "bytes": 98961,
+      "sha256": "cdebd2135dcb5becd4294542c45f7ce3e35ef0460dc66c7ef2e639764c7a9413"
+    },
+    "sales_long.parquet": {
+      "bytes": 37691,
+      "sha256": "e83b1ce35ab88697c92a5dbed2dcd438ceee49050c8ba823740e482ea645d018"
+    },
+    "weights_evaluation.parquet": {
+      "bytes": 8890,
+      "sha256": "a683ff2f3a737c813345f5bd602ed27cf8cb4b65b9ed90859928708ce0f2583d"
+    }
+  },
+  "total_bytes": 163047
+}
