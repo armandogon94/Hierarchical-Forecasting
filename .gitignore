@@ -5,6 +5,7 @@
 .claude/
 CLAUDE.md
 AGENTS.md
+docs/AGENT-BRIEF.md
 .handoff*
 LOOP_*
 *.handoff.md

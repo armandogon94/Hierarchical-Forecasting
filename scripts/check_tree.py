@@ -81,8 +81,6 @@ def tracked_files() -> list[str]:
 
 def build_tree(files: list[str]) -> str:
     """Render an annotated ASCII tree, collapsing the directories in ``COLLAPSE``."""
-    files = [f for f in files if not f.startswith("docs/AGENT-BRIEF")]
-
     nodes: dict[str, set[str]] = {"": set()}
     collapsed_counts: dict[str, int] = dict.fromkeys(COLLAPSE, 0)
 
