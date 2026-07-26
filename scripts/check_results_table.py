@@ -34,6 +34,7 @@ from utils.runs import read_jsonl
 REQUIRED_DATASET = "m5-full"
 FORBIDDEN_FIXTURE_DATASETS = frozenset({"m5-sample", "synthetic"})
 BASELINE = "SeasonalNaive(7)"
+NOT_RECOMPUTABLE_STATUS = "NOT RECOMPUTABLE"
 
 # Fixed row order for Table 1. A row that has no measured data is emitted with EMPTY
 # cells and a stated reason -- never omitted, never filled with a plausible guess.
@@ -139,7 +140,10 @@ def per_level(
     return {
         r["level"]: r["rmsse"]
         for r in rows
-        if r["model"] == model and r["fold"] == fold and r["reconciler"] == reconciler
+        if r["model"] == model
+        and r["fold"] == fold
+        and r["reconciler"] == reconciler
+        and r.get("origin_weight_status") != NOT_RECOMPUTABLE_STATUS
     }
 
 
@@ -217,7 +221,12 @@ def table_per_level(rows: list[dict[str, Any]]) -> str:
         ("LightGBM-Tweedie (direct)", "none"),
         ("LightGBM-Tweedie (direct)", "MinT(ols)"),
     ]
-    labels = ["SeasonalNaive(7)", "best classical (ADIDA)", "LightGBM-Tweedie", "+ MinT(ols)"]
+    labels = [
+        "SeasonalNaive(7)",
+        "best classical (ADIDA)",
+        "LightGBM-Tweedie",
+        "+ MinT(ols) (NOT RECOMPUTABLE)",
+    ]
     data = [per_level(rows, m, "holdout", rec) for m, rec in cols]
     out = [
         "| Level | Grouping | # series | " + " | ".join(labels) + " |",
@@ -249,6 +258,14 @@ def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
         "MinT(shrink)",
     ]
     byname = {r["reconciler"]: r for r in rec if r["model"] == model and r["fold"] == "holdout"}
+    not_recomputable = {
+        r["reconciler"]: str(r.get("origin_weight_status_reason", "saved forecast unavailable"))
+        for r in rows
+        if r["model"] == model
+        and r["fold"] == "holdout"
+        and r["reconciler"] != "none"
+        and r.get("origin_weight_status") == NOT_RECOMPUTABLE_STATUS
+    }
     out = [
         f"Base model: **{model}**, holdout `d_1942…d_1969`.",
         "",
@@ -262,6 +279,13 @@ def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
         r = byname.get(name)
         if r is None:
             out.append(f"| {name} | | | | | | | | |")
+            continue
+        if name in not_recomputable:
+            out.append(
+                f"| {name} | **NOT RECOMPUTABLE** — {not_recomputable[name]} "
+                f"| | | | | | {_fmt(r.get('solve_s'), 2)} "
+                f"| {_fmt(r.get('peak_rss_gb'), 2)} |"
+            )
             continue
         coh = "" if r.get("coherence") is None else f"{r['coherence']:.1e}"
         d = "" if r.get("delta_vs_base") is None else f"{r['delta_vs_base']:+.4f}"
@@ -347,7 +371,7 @@ def table_findings(rows: list[dict[str, Any]], rec_path: Path) -> str:
             f"(**{rec_v - gbm:+.4f}**). Feeding 28 predictions back into a 68%-zero "
             f"history compounds error rather than propagating signal."
         )
-    out.append(_finding_reconciliation(rec_path))
+    out.append(_finding_reconciliation(rec_path, rows))
     if zeros is not None:
         out.append(
             f"- **The metric is calibrated against a fixed reference:** an all-zeros "
@@ -358,8 +382,26 @@ def table_findings(rows: list[dict[str, Any]], rec_path: Path) -> str:
     return "\n".join(out)
 
 
-def _finding_reconciliation(rec_path: Path) -> str:
+def _finding_reconciliation(rec_path: Path, metric_rows: list[dict[str, Any]]) -> str:
     """The reconciliation bullet -- a null result, stated with its exact delta."""
+    not_recomputable = [
+        row
+        for row in metric_rows
+        if row.get("reconciler") != "none"
+        and row.get("origin_weight_status") == NOT_RECOMPUTABLE_STATUS
+    ]
+    if not_recomputable:
+        reason = str(
+            not_recomputable[0].get(
+                "origin_weight_status_reason",
+                "saved reconciled forecast unavailable",
+            )
+        )
+        return (
+            "- **Reconciliation WRMSSE is NOT RECOMPUTABLE in this corrective pass.** "
+            f"{reason}. Legacy rows are retained and labeled for auditability, but their "
+            "numbers are not republished as origin-correct results."
+        )
     rows = [
         r
         for r in read_jsonl(rec_path)

@@ -149,8 +149,50 @@ def fig_gbm_vs_baseline(rows: list[dict], is_sample: bool) -> Path:
     return p
 
 
-def fig_reconciliation_delta(path: Path, is_sample: bool) -> Path | None:
+def fig_reconciliation_delta(
+    path: Path,
+    is_sample: bool,
+    metric_rows: list[dict[str, Any]],
+) -> Path | None:
     """Signed delta WRMSSE per reconciler. Negatives are the point; do not hide them."""
+    not_recomputable = [
+        row
+        for row in metric_rows
+        if row.get("reconciler") != "none" and row.get("origin_weight_status") == "NOT RECOMPUTABLE"
+    ]
+    if not_recomputable:
+        _style()
+        fig, ax = plt.subplots(figsize=(7.5, 2.4))
+        ax.axis("off")
+        reason = not_recomputable[0].get(
+            "origin_weight_status_reason",
+            "saved reconciled forecast unavailable",
+        )
+        ax.text(
+            0.5,
+            0.58,
+            "Reconciliation WRMSSE — NOT RECOMPUTABLE",
+            transform=ax.transAxes,
+            ha="center",
+            va="center",
+            fontsize=13,
+            color=PALETTE[1],
+            weight="bold",
+        )
+        ax.text(
+            0.5,
+            0.34,
+            str(reason),
+            transform=ax.transAxes,
+            ha="center",
+            va="center",
+            fontsize=9,
+        )
+        fig.tight_layout()
+        output = OUT / "reconciliation_delta.png"
+        fig.savefig(output)
+        plt.close(fig)
+        return output
     rows = read_jsonl(path)
     rows = [r for r in rows if r.get("fold") == "holdout" and r.get("delta_vs_base") is not None]
     if not rows:
@@ -262,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         fig_gbm_vs_baseline(rows, is_sample),
         fig_fold_spread(rows, is_sample, models),
     ]
-    delta = fig_reconciliation_delta(rec_path, is_sample)
+    delta = fig_reconciliation_delta(rec_path, is_sample, rows)
     if delta:
         made.append(delta)
 
