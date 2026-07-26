@@ -154,9 +154,9 @@ ignore = [
 "0*.py" = ["T20"]
 "scripts/*.py" = ["T20"]
 "tests/**" = ["S101", "ANN", "ARG", "PLR2004"]
-# These two modules own a main() entrypoint whose DEMO output is the deliverable
-# (AGENT-BRIEF slice 0/1/2 "DEMO:" blocks). print() at that boundary is correct;
-# every other module in the repo uses utils/logging.py.
+# These three modules own a main() entrypoint whose printed demo output IS the
+# deliverable, so print() at that boundary is correct; every other module in the
+# repo logs through utils/logging.py.
 "hierarchy/build.py" = ["T201"]
 "backtest/engine.py" = ["T201"]
 "reconciliation/run.py" = ["T201"]

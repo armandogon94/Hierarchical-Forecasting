@@ -2,7 +2,7 @@
 
 The 30,490 x 1,941 wide sales matrix becomes 59,181,090 long rows. That UNPIVOT is
 done in DuckDB, which spills to disk past its ``memory_limit`` instead of OOMing;
-Polars is eager by default and would OOM where DuckDB spills (AGENT-BRIEF §6.3).
+Polars is eager by default and would OOM where DuckDB spills.
 After this stage nothing ever holds the whole panel in Python again.
 
 Leak safety by construction: the holdout actuals (``d_1942..d_1969``) are written to
@@ -24,8 +24,8 @@ from utils.resources import ResourceMonitor
 
 log = get_logger(__name__)
 
-# The mirror has NO `id` column (AGENT-BRIEF §3.5). This is the ONE place the key is
-# defined in SQL; datasets/panel.py holds the Python-side definition it must match.
+# The mirror has NO `id` column. This is the ONE place the key is defined in SQL;
+# datasets/panel.py holds the Python-side definition it must match.
 UNIQUE_ID_SQL = "item_id || '_' || store_id"
 
 _DIM_COLS = ("item_id", "dept_id", "cat_id", "store_id", "state_id")

@@ -443,10 +443,18 @@ Tasks 28-A, 28-B and 28-C are all committed; the working tree is clean and both 
 (`check_results_table.py --check`, `check_tree.py`) pass. Nothing is waiting on an owner shell
 except the push in §4.
 
-One item is deliberately left undone and should be picked up on its own: several source docstrings
-still cite `AGENT-BRIEF §x.y` (`datasets/panel.py`, `datasets/prepare.py`, `pyproject.toml`) even
-though the brief is no longer tracked, so those cross-references now point at a file a reader of
-the public repo cannot open.
+**Resolved.** The four `AGENT-BRIEF §x.y` citations in tracked source (`datasets/panel.py`,
+`datasets/prepare.py`, `pyproject.toml`, `cfg/workflow_m5_full.yaml`) are gone. The *reasoning* in
+each comment was worth keeping and was already self-contained, so only the dangling pointer was
+removed — a reader of the public repo no longer sees a reference to a file they cannot open. The
+remaining `AGENT-BRIEF` matches in `.gitignore`, `.dockerignore`, `ci.yml` and
+`verify_fresh_clone.sh` are correct: those are the patterns that *keep* it untracked.
+
+**Still open, owner's call:** 25 `(AC #N)` citations across 18 tracked files point at acceptance
+criteria that live in the same untracked brief. Two defensible options — strip them like the above,
+or extract just the criteria list into a tracked `docs/ACCEPTANCE-CRITERIA.md`, which would turn 25
+dangling references into working ones and is arguably a quality signal rather than a scaffolding
+tell. Not decided unilaterally because it touches the "no agent scaffolding in public repos" rule.
 
 ---
 

@@ -9,7 +9,8 @@ DATA:
   SALES_FILE: sales_train_evaluation.csv        # d_1 .. d_1941
   CALENDAR_FILE: calendar.csv                   # 1,969 days, d_1 .. d_1969
   PRICES_FILE: sell_prices.csv
-  WEIGHTS_FILE: weights_evaluation.csv          # NOT weights_validation.csv -- AGENT-BRIEF §3.4
+  WEIGHTS_FILE: weights_evaluation.csv          # NOT weights_validation.csv -- these are the
+                                                # weights for the d_1942..d_1969 holdout below
   HOLDOUT_ACTUALS_FILE: sales_test_evaluation.csv   # d_1942 .. d_1969, the M5 private-LB target
   N_TRAIN_DAYS: 1941
   DUCKDB_MEMORY_LIMIT: 16GB

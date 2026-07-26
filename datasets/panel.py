@@ -4,8 +4,7 @@
 necessity -- once in SQL (``datasets/prepare.py``) and once here in Python -- and
 ``assert_key_parity`` below proves the two agree with the official weights file.
 The mirror has no ``id`` column; inventing a different key ordering silently
-misaligns forecasts against the weights and produces a meaningless WRMSSE
-(AGENT-BRIEF §3.5).
+misaligns forecasts against the weights and produces a meaningless WRMSSE.
 """
 
 from __future__ import annotations
