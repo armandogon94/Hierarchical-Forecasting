@@ -78,6 +78,16 @@ def append_jsonl(path: str | Path, rows: list[dict[str, Any]]) -> None:
             fh.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
 
 
+def write_jsonl_atomic(path: str | Path, rows: list[dict[str, Any]]) -> None:
+    """Replace a JSONL file only after its complete successor exists beside it."""
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(f".{destination.name}.tmp")
+    temporary.unlink(missing_ok=True)
+    append_jsonl(temporary, rows)
+    temporary.replace(destination)
+
+
 def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
     """Read a JSONL file into a list of dicts. Missing file -> empty list."""
     p = Path(path)

@@ -32,12 +32,18 @@ from hierarchy.aggregate import load_items
 from hierarchy.build import build_all
 from hierarchy.spec import HierarchySpec
 from hierarchy.weights import save_weights, weight_window_for_cutoff, weights_for_cutoff
-from models.protocols import Forecaster
+from models.protocols import ContextBoundForecaster, Forecaster
 from models.registry import create_model, load_all_models
 from utils.logging import configure_logging, get_logger
 from utils.resources import ResourceMonitor
 from utils.run_meta import build_run_meta, git_sha, write_run_meta
-from utils.runs import append_jsonl, create_run, read_jsonl, report_companion_path
+from utils.runs import (
+    append_jsonl,
+    create_run,
+    read_jsonl,
+    report_companion_path,
+    write_jsonl_atomic,
+)
 from utils.seeding import set_seed
 
 log = get_logger(__name__)
@@ -83,6 +89,10 @@ class MetricWeightProvenanceError(RuntimeError):
     """Metric rows are missing or contradict their fold-local weight provenance."""
 
 
+NOT_RECOMPUTABLE_STATUS = "NOT RECOMPUTABLE"
+NOT_RECOMPUTABLE_REASON = "saved reconciled forecast unavailable; 05_reconcile.py was not run"
+
+
 def assert_metric_weight_provenance(
     cfg: WorkflowConfig,
     rows: list[dict[str, Any]],
@@ -115,13 +125,19 @@ def metric_rows(
     result: Any,
     cfg: WorkflowConfig,
     device: str,
-    coverage: str,
     sha: str,
     weight_window: tuple[int, int],
 ) -> list[dict[str, Any]]:
     """One deterministic JSONL row per level, plus the fold headline on each row."""
+    total_series = sum(
+        int(result.n_series_scored[level]) + int(result.n_series_excluded[level])
+        for level in result.per_level
+    )
     rows: list[dict[str, Any]] = []
     for r in result.as_rows():
+        n_series = int(r["n_series"])
+        n_excluded = int(r["n_series_excluded"])
+        weight_covered = float(r["weight_covered"])
         rows.append(
             {
                 "model": model,
@@ -135,10 +151,15 @@ def metric_rows(
                 "level": r["level"],
                 "rmsse": round(float(r["rmsse"]), 9),
                 "wrmsse": round(float(result.wrmsse), 9),
-                "n_series": int(r["n_series"]),
-                "n_series_excluded": int(r["n_series_excluded"]),
-                "weight_covered": round(float(r["weight_covered"]), 9),
-                "coverage": coverage,
+                "n_series": n_series,
+                "n_series_excluded": n_excluded,
+                "weight_covered": round(weight_covered, 9),
+                "coverage": coverage_label(
+                    n_series=n_series,
+                    total_series=total_series,
+                    n_series_excluded=n_excluded,
+                    weight_covered=weight_covered,
+                ),
                 "dataset": cfg.DATA.DATASET,
                 "seed": cfg.SEED,
                 "device": device,
@@ -146,6 +167,20 @@ def metric_rows(
             }
         )
     return rows
+
+
+def coverage_label(
+    *,
+    n_series: int,
+    total_series: int,
+    n_series_excluded: int,
+    weight_covered: float,
+) -> str:
+    """Derive a coverage label from the exact counts carried by one metric row."""
+    return (
+        f"{n_series:,} of {total_series:,} "
+        f"({n_series_excluded:,} excluded, {weight_covered:.5f} of weight)"
+    )
 
 
 def compute_row(
@@ -302,12 +337,19 @@ def run(
 
         for name in names:
             model = create_model(name, hp=hp_grid.get(name, {}), seed=cfg.SEED)
-            if hasattr(model, "bind_context"):
+            # Protocol, not hasattr: "needs an injected context" is a declared property
+            # of the model, and tests/models/test_protocol_conformance.py binds off the
+            # same check, so the engine and the suite cannot drift apart.
+            if isinstance(model, ContextBoundForecaster):
                 model.bind_context(fctx)
             yhat_bottom, fit_s, predict_s, rss = run_model_on_fold(
                 model, ctx, fold, cfg.BACKTEST.PER_MODEL_BUDGET_S
             )
-            yhat_all = s.astype(np.float64) @ yhat_bottom
+            # The persisted float32 array is the reproducibility artifact. Score
+            # exactly those bits so a later rescore cannot drift from pre-save
+            # float64 predictions at the ninth decimal.
+            yhat_saved = yhat_bottom.astype(np.float32)
+            yhat_all = s.astype(np.float64) @ yhat_saved.astype(np.float64)
             result = ctx.score(yhat_all)
 
             log.info(
@@ -325,7 +367,6 @@ def run(
                     result=result,
                     cfg=cfg,
                     device=model.device,
-                    coverage=f"full ({spec.n_series:,})",
                     sha=sha,
                     weight_window=ctx.weight_window,
                 )
@@ -342,7 +383,7 @@ def run(
                     sha=sha,
                 )
             )
-            np.save(run_dir / fold.name / f"base_{model.name}.npy", yhat_bottom.astype(np.float32))
+            np.save(run_dir / fold.name / f"base_{model.name}.npy", yhat_saved)
 
         # Sort so the file is a function of the RESULTS, not of iteration order.
         fold_metrics.sort(key=lambda r: (r["model"], r["reconciler"], r["fold"], r["level"]))
@@ -354,8 +395,8 @@ def run(
     return run_dir
 
 
-METRIC_KEY = ("model", "reconciler", "fold", "level")
-COMPUTE_KEY = ("model", "fold")
+METRIC_KEY = ("dataset", "model", "reconciler", "fold", "level")
+COMPUTE_KEY = ("dataset", "model", "fold")
 
 
 def _merge(
@@ -385,20 +426,27 @@ def _publish(run_dir: Path, cfg: WorkflowConfig) -> None:
         try:
             assert_metric_weight_provenance(cfg, [row], source=str(out))
         except MetricWeightProvenanceError:
+            if row.get("reconciler") != "none":
+                preserved = dict(row)
+                preserved["origin_weight_status"] = NOT_RECOMPUTABLE_STATUS
+                preserved["origin_weight_status_reason"] = NOT_RECOMPUTABLE_REASON
+                valid_existing.append(preserved)
             continue
         valid_existing.append(row)
     dropped = len(existing) - len(valid_existing)
     if dropped:
         log.warning("engine.drop_legacy_metrics", path=str(out), n_rows=dropped)
     rows = _merge(valid_existing, fresh, METRIC_KEY)
-    assert_metric_weight_provenance(cfg, rows, source=str(out))
-    out.unlink(missing_ok=True)
-    append_jsonl(out, rows)
+    assert_metric_weight_provenance(
+        cfg,
+        [row for row in rows if row.get("origin_weight_status") != NOT_RECOMPUTABLE_STATUS],
+        source=str(out),
+    )
+    write_jsonl_atomic(out, rows)
 
     cpath = report_companion_path(out, "compute")
     comp = _merge(read_jsonl(cpath), read_jsonl(run_dir / "compute.jsonl"), COMPUTE_KEY)
-    cpath.unlink(missing_ok=True)
-    append_jsonl(cpath, comp)
+    write_jsonl_atomic(cpath, comp)
 
 
 def main(argv: list[str] | None = None) -> int:

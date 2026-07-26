@@ -230,7 +230,6 @@ def reconcile_fold(
                         result=res,
                         cfg=cfg,
                         device="cpu",
-                        coverage=outcome.scope,
                         sha=sha,
                         weight_window=ctx.weight_window,
                     )
