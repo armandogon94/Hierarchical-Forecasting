@@ -30,8 +30,9 @@ chosen using it.
 Every fold is scored with the dollar-sales weights available **at that fold's own training
 origin** — the trailing 28 days ending at the fold's `train_end` — never with the holdout
 window's weights. An earlier version of this table used the `d_1914…d_1941` vector for all five
-folds, which leaks future revenue mix into a rolling-origin score; `0fac490` fixed the weighting
-and the rows below were then regenerated from the saved forecast artifacts under `runs/`:
+folds — correct for the holdout, but for the four rolling origins that leaks future revenue mix
+into the score. `0fac490` fixed the weighting, and the rows below were then regenerated from the
+saved forecast artifacts under `runs/`:
 
 ```bash
 python scripts/rescore_origin_weights.py -c cfg/workflow_m5_full.yaml  # rescore saved base_*.npy
