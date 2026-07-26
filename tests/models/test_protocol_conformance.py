@@ -1,16 +1,26 @@
-"""Every registered model satisfies the Protocol, and an unknown name RAISES."""
+"""Every registered model satisfies the Protocol, and an unknown name RAISES.
+
+Models that declare :class:`ContextBoundForecaster` are bound to a REAL feature context
+built from the committed synthetic fixture (``data/synthetic/``) before ``fit`` -- the
+same thing ``backtest/engine.py`` does. Without that, the two LightGBM rows were the
+only models in the registry this suite never actually fitted, so the determinism
+guarantee below covered every model except the one it matters most for.
+"""
 
 from __future__ import annotations
+
+from typing import Any
 
 import numpy as np
 import pytest
 
-from models.protocols import Forecaster
+from models.protocols import ContextBoundForecaster, Forecaster
 from models.registry import UnknownModelError, available, create_model, load_all_models
 
 load_all_models()  # populate the registry before parametrize() reads available()
 
 N_SERIES, N_DAYS, HORIZON = 24, 120, 28
+SYNTHETIC_CONFIG = "cfg/workflow_synthetic.yaml"
 
 
 @pytest.fixture
@@ -19,40 +29,114 @@ def panel() -> np.ndarray:
     return rng.poisson(1.0, size=(N_SERIES, N_DAYS)).astype(np.int32)
 
 
+@pytest.fixture(scope="module")
+def feature_context() -> tuple[Any, np.ndarray]:
+    """An engine-shaped ``(FeatureContext, panel)`` from the committed synthetic fixture.
+
+    A 24 x 120 random panel cannot exercise a feature-based model: ``features/build.py``
+    needs the calendar, the price matrix and the item hierarchy, and its training origins
+    step back ``cutoff - horizon - k * stride`` so a 120-day panel has no usable origin at
+    all. ``data/synthetic/`` is 200 series x 800 days, seeded, generated from no external
+    dataset and committed, so this runs offline, in CI and in a fresh clone.
+    """
+    from backtest.engine import FeatureContext
+    from cfg.schema import load_workflow
+    from hierarchy.aggregate import load_items, train_panel
+    from hierarchy.spec import build_spec
+
+    cfg = load_workflow(SYNTHETIC_CONFIG)
+    items = load_items(cfg)
+    spec = build_spec(items, cfg.HIERARCHY.SPEC_FILE)
+    cutoff = cfg.DATA.N_TRAIN_DAYS
+    ctx = FeatureContext(
+        cfg=cfg,
+        items=items,
+        bottom_ids=spec.bottom_ids,
+        horizon=cfg.BACKTEST.HORIZON,
+        n_origins=cfg.FEATURES.N_ORIGINS,
+        origin_stride=cfg.FEATURES.ORIGIN_STRIDE,
+    )
+    return ctx, train_panel(cfg, spec, cutoff)
+
+
+def fit_ready(
+    name: str,
+    panel: np.ndarray,
+    feature_context: tuple[Any, np.ndarray],
+    seed: int = 1337,
+) -> tuple[Any, np.ndarray]:
+    """A model plus the panel it can legitimately be fitted on.
+
+    Binding is driven by the Protocol, not by the model's name, so a new
+    context-bound model is covered by every test below the moment it is registered.
+    """
+    model = create_model(name, hp={}, seed=seed)
+    if isinstance(model, ContextBoundForecaster):
+        ctx, real_panel = feature_context
+        model.bind_context(ctx)
+        return model, real_panel
+    return model, panel
+
+
 def test_the_registry_is_not_empty() -> None:
     assert available()
 
 
+def test_at_least_one_model_declares_the_context_bound_protocol() -> None:
+    """Guards the guard: if nothing is context-bound, `fit_ready` silently does nothing."""
+    bound = [n for n in available() if isinstance(create_model(n), ContextBoundForecaster)]
+    assert bound == ["LightGBM-Tweedie-direct", "LightGBM-Tweedie-recursive"], bound
+
+
 @pytest.mark.parametrize("name", available())
-def test_every_registered_model_conforms(name: str, panel: np.ndarray) -> None:
-    model = create_model(name, hp={}, seed=1337)
+def test_every_registered_model_conforms(
+    name: str, panel: np.ndarray, feature_context: tuple[Any, np.ndarray]
+) -> None:
+    model, y = fit_ready(name, panel, feature_context)
     assert isinstance(model, Forecaster)
     assert isinstance(model.name, str) and model.name
     assert model.device in {"cpu", "mps"}
 
-    model.fit(panel, cutoff=N_DAYS)
+    model.fit(y, cutoff=y.shape[1])
     out = model.predict(HORIZON)
-    assert out.shape == (N_SERIES, HORIZON)
+    assert out.shape == (y.shape[0], HORIZON)
     assert out.dtype == np.float64
     assert np.isfinite(out).all(), f"{name} produced non-finite forecasts"
 
 
 @pytest.mark.parametrize("name", available())
-def test_forecasts_are_non_negative(name: str, panel: np.ndarray) -> None:
+def test_forecasts_are_non_negative(
+    name: str, panel: np.ndarray, feature_context: tuple[Any, np.ndarray]
+) -> None:
     """Unit sales cannot be negative; a model that emits negatives has a bug."""
-    model = create_model(name, hp={}, seed=1337)
-    model.fit(panel, cutoff=N_DAYS)
+    model, y = fit_ready(name, panel, feature_context)
+    model.fit(y, cutoff=y.shape[1])
     assert (model.predict(HORIZON) >= 0).all()
 
 
 @pytest.mark.parametrize("name", available())
-def test_same_seed_same_forecast(name: str, panel: np.ndarray) -> None:
+def test_same_seed_same_forecast(
+    name: str, panel: np.ndarray, feature_context: tuple[Any, np.ndarray]
+) -> None:
     """AC #18 at the model level: identical inputs and seed -> identical output."""
-    a = create_model(name, hp={}, seed=1337)
-    b = create_model(name, hp={}, seed=1337)
-    a.fit(panel, cutoff=N_DAYS)
-    b.fit(panel, cutoff=N_DAYS)
+    a, y = fit_ready(name, panel, feature_context)
+    b, _ = fit_ready(name, panel, feature_context)
+    a.fit(y, cutoff=y.shape[1])
+    b.fit(y, cutoff=y.shape[1])
     assert np.array_equal(a.predict(HORIZON), b.predict(HORIZON))
+
+
+@pytest.mark.parametrize(
+    "name", [n for n in available() if isinstance(create_model(n), ContextBoundForecaster)]
+)
+def test_context_bound_models_refuse_to_fit_unbound(name: str, panel: np.ndarray) -> None:
+    """The precondition is the point: fitting without a context must RAISE, not guess.
+
+    A model that quietly fitted on whatever it could reach would be a model that can
+    read past its cutoff, so this failure mode is load-bearing and stays tested.
+    """
+    with pytest.raises(RuntimeError, match="bind_context"):
+        create_model(name, hp={}, seed=1337).fit(panel, cutoff=N_DAYS)
 
 
 def test_unknown_name_raises_keyerror_listing_what_exists() -> None:

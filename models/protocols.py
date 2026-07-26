@@ -12,7 +12,7 @@ composes them (layout invariant).
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -48,6 +48,30 @@ class Forecaster(Protocol):
 
     def predict(self, horizon: int) -> NDArray[np.float64]:
         """Return ``(n_bottom, horizon)`` point forecasts for the days after the cutoff."""
+        ...
+
+
+@runtime_checkable
+class ContextBoundForecaster(Protocol):
+    """A forecaster that REFUSES to fit until the engine has injected its data context.
+
+    ``fit(y_train, cutoff)`` deliberately carries nothing but the panel and the cutoff.
+    A feature-based global model needs more than that -- the calendar, the price history
+    and the item dimension table -- and it must not open those files itself, because a
+    model with file access can read past its own cutoff and the leakage guarantee would
+    then rest on discipline instead of on structure. So the engine owns data access and
+    injects it, and such a model raises rather than silently fitting on a partial context.
+
+    That extra step is a real part of the contract, so it is declared here rather than
+    discovered by ``hasattr``: :func:`backtest.engine.run` binds every model that
+    satisfies this Protocol, and ``tests/models/test_protocol_conformance.py`` is
+    obliged to do the same before it calls ``fit``. A model that needed a context and
+    was never bound used to fail as a late ``RuntimeError`` inside the test suite; the
+    Protocol makes "needs a context" a checkable property of the object instead.
+    """
+
+    def bind_context(self, ctx: Any) -> None:
+        """Inject the engine-owned feature-building context. Call BEFORE ``fit``."""
         ...
 
 
