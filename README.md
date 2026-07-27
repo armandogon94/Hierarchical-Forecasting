@@ -106,7 +106,7 @@ rather than a win to be published. The modelling is downstream of that.
 ## Architecture
 
 ```mermaid
-%%{init: {'htmlLabels': false, 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TD
     Z[("m5.zip · 48 MB<br/>sha256-verified")] -->|00_prepare_data| L[("data/interim/<br/>sales_long.parquet<br/>59,181,090 rows ·<br/>int16 y")]
     Z -->|00_prepare_data| H[("holdout_long.parquet<br/>d_1942..d_1969<br/>SEPARATE FILE")]
@@ -153,7 +153,7 @@ Full prose and all six diagrams: **[docs/architecture.md](docs/architecture.md)*
 ## The 12-level hierarchy
 
 ```mermaid
-%%{init: {'htmlLabels': false, 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TB
     L1["L1 · Total · 1"]
     L2["L2 · State · 3"]
@@ -464,7 +464,7 @@ uv run python 05_reconcile.py -c cfg/workflow_m5_full.yaml
 ## The metric
 
 ```mermaid
-%%{init: {'htmlLabels': false, 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TD
     A[("train sales · per series")] --> B["find FIRST NON-ZERO sale"]
     B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH<br/>TRAIN DAYS ONLY"]
@@ -507,7 +507,7 @@ against the training tail. `SUSPICIOUS_WRMSSE_BELOW: 0.52` in
 ## Reconciliation
 
 ```mermaid
-%%{init: {'htmlLabels': false, 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TD
     Y[("base forecasts yhat<br/>42,840 x 28")] --> P{"P · mapping matrix"}
     P -->|BottomUp| P1["P selects bottom rows<br/>MEASURED: exact no-op"]

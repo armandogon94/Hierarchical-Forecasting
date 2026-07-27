@@ -11,14 +11,15 @@ looks the way it does.
 ## 1. The pipeline
 
 ```mermaid
-flowchart LR
-    Z[("m5.zip · 48 MB<br/>sha256-verified")] -->|00_prepare_data| L[("data/interim/sales_long.parquet<br/>59,181,090 rows · int16 y")]
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
+flowchart TD
+    Z[("m5.zip · 48 MB<br/>sha256-verified")] -->|00_prepare_data| L[("data/interim/<br/>sales_long.parquet<br/>59,181,090 rows ·<br/>int16 y")]
     Z -->|00_prepare_data| H[("holdout_long.parquet<br/>d_1942..d_1969<br/>SEPARATE FILE")]
     L -->|01_build_hierarchy| S[["S sparse<br/>42,840 x 30,490<br/>365,880 nnz"]]
     L -->|01_build_hierarchy| W[["weights · 42,840<br/>sum=1.0 per level<br/>parity 5.0e-13"]]
     S --> B
-    L -->|"02 baselines<br/>02 classical<br/>03 gbm"| B[("runs/run_N/forecasts/base")]
-    B -->|05_reconcile| C[("coherent forecasts<br/>assert ||S y_b - y_a||inf < 1e-6")]
+    L -->|"02 baselines<br/>02 classical<br/>03 gbm"| B[("runs/run_N/<br/>forecasts/base")]
+    B -->|05_reconcile| C[("coherent forecasts<br/>assert ||S y_b -<br/>y_a||inf < 1e-6")]
     W --> E
     H --> E
     C -->|06 evaluate| E[("reports/metrics.jsonl")]
@@ -41,6 +42,7 @@ hand-typed number cannot survive `make report`.
 ## 2. The 12-level hierarchy
 
 ```mermaid
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TB
     L1["L1 · Total · 1"]
     L2["L2 · State · 3"]
@@ -52,8 +54,8 @@ flowchart TB
     L8["L8 · Store x Category · 30"]
     L9["L9 · Store x Dept · 70"]
     L10["L10 · Item · 3,049"]
-    L11["L11 · State x Item · 9,147"]
-    L12["L12 · Item x Store · 30,490<br/>68.0% zeros · 44.1% launch mid-panel"]
+    L11["L11 · State x Item<br/>· 9,147"]
+    L12["L12 · Item x Store<br/>· 30,490<br/>68.0% zeros ·<br/>44.1% launch mid-panel"]
     L1 --> L2 --> L3
     L1 --> L4 --> L5
     L2 --> L6 --> L7
@@ -81,6 +83,7 @@ node has a unique parent, which is what rules out top-down and middle-out entire
 ## 3. The backtest splits
 
 ```mermaid
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif'}}%%
 gantt
     title Rolling-origin folds + the leaderboard-comparable holdout (d_1 .. d_1969)
     dateFormat X
@@ -113,17 +116,18 @@ is *why* it cannot leak: there is nothing in it to leak.
 ## 4. The metric
 
 ```mermaid
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TD
     A[("train sales · per series")] --> B["find FIRST NON-ZERO sale"]
-    B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH TRAIN DAYS ONLY"]
+    B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH<br/>TRAIN DAYS ONLY"]
     C:::danger
     A2[("last 28 train days<br/>d_1914..d_1941<br/>x sell_price")] --> D["dollar sales<br/>3,900,976.02"]
-    D --> E["per-level normalised weights<br/>sum = 1.0 per level"]
+    D --> E["per-level normalised<br/>weights<br/>sum = 1.0 per level"]
     C --> F["per-series RMSSE"]
-    F --> G["weighted sum WITHIN level"]
+    F --> G["weighted sum<br/>WITHIN level"]
     E --> G
-    G --> H["UNWEIGHTED MEAN over 12 levels<br/>= WRMSSE"]
-    E -.-> V["VERIFIED: max |our weight -<br/>weights_evaluation.csv| = 5.0e-13<br/>over all 42,840 rows"]
+    G --> H["UNWEIGHTED MEAN<br/>over 12 levels<br/>= WRMSSE"]
+    E -.-> V["VERIFIED: max<br/>|our weight -<br/>weights_evaluation.csv|<br/>= 5.0e-13<br/>over all 42,840 rows"]
     V:::ok
     classDef danger fill:#7a1f1f,color:#fff,stroke-width:3px
     classDef ok fill:#14532d,color:#fff
@@ -141,21 +145,22 @@ weights sum to 1.0 within each level.
 ## 5. The reconciliation algebra
 
 ```mermaid
-flowchart LR
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
+flowchart TD
     Y[("base forecasts yhat<br/>42,840 x 28")] --> P{"P · mapping matrix"}
     P -->|BottomUp| P1["P selects bottom rows<br/>MEASURED: exact no-op"]
     P -->|"TopDown(fp)"| P2["P is a proportion vector<br/>REFUSED: needs a tree"]
     P -->|MiddleOut| P3["anchor at L9<br/>REFUSED: needs a tree"]
-    P -->|"MinT(ols)"| P4["P = (S'W^-1 S)^-1 S'W^-1<br/>W = I"]
+    P -->|"MinT(ols)"| P4["P = (S'W^-1 S)^-1<br/>S'W^-1<br/>W = I"]
     P -->|"MinT(wls_struct)"| P5["W = diag(structural)"]
     P -->|"MinT(wls_var)"| P6["W = diag(residual var)"]
-    P -->|"MinT(shrink)"| P7["W = shrunk covariance<br/>42,840^2 float64 = 14.7 GB"]
+    P -->|"MinT(shrink)"| P7["W = shrunk covariance<br/>42,840^2 float64<br/>= 14.7 GB"]
     P2:::wall
     P3:::wall
     P7:::wall
     P1 & P4 & P5 & P6 --> S[["S · summing matrix<br/>sparse, 365,880 nnz"]]
-    S --> T[("coherent ytilde = S P yhat")]
-    T --> A["assert ||S·ytilde_b - ytilde_a||inf < 1e-6<br/>at RUNTIME, every model x method"]
+    S --> T[("coherent ytilde =<br/>S P yhat")]
+    T --> A["assert ||S·ytilde_b -<br/>ytilde_a||inf < 1e-6<br/>at RUNTIME,<br/>every model x method"]
     A:::ok
     classDef wall fill:#7a1f1f,color:#fff
     classDef ok fill:#14532d,color:#fff
@@ -173,6 +178,7 @@ score still comes out and it looks fine.
 ## 6. The model registry
 
 ```mermaid
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif'}}%%
 classDiagram
     class Forecaster {
         <<Protocol>>

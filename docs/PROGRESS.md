@@ -3,6 +3,31 @@
 **This file is the resume point.** A fresh session starts by reading
 `git log --oneline -20` and continuing from §6 NEXT ACTION.
 
+## Diagram label containment
+
+**Status:** source correction and gate wiring are complete on 2026-07-27. Render verification is
+blocked by the managed macOS sandbox, which denies Chromium initialization before Mermaid can
+produce an SVG. No geometry pass is claimed.
+
+**Implemented outcome:** all 22 Mermaid sources use the required top-level `htmlLabels: false`
+directive. Flowcharts also carry the specified padding and spacing object. Long flowchart labels
+are wrapped at token boundaries, the architecture copies match their `.mmd` sources, and
+`scripts/check_diagram_text.py` is wired through `make diagrams-check` and the docs-drift workflow.
+The stale untracked SVGs from the HTML-label render and the untracked hardening script were removed.
+The four README directives landed in concurrent commit `02b4f23`; the remaining changes could not
+be committed because this environment cannot create `.git/index.lock`.
+
+**Verification:**
+
+- `.venv/bin/python scripts/check_results_table.py --check`: **PASS**.
+- `.venv/bin/pytest -q`: **PASS, 168 passed in 78.56 s**.
+- `.venv/bin/ruff check scripts/check_diagram_text.py`: **PASS**.
+- `.venv/bin/ruff format --check scripts/check_diagram_text.py`: **PASS**.
+- Source directive audit: **PASS, 22 of 22**.
+- Geometry checker: **BLOCKED before render** with Chromium
+  `sandbox_parameters_mac.mm:87`, `Input/output error (5)`.
+- SVG export target: **BLOCKED before render** by the same Chromium failure.
+
 ## Documentation precision and author standardization
 
 **Status:** COMPLETE on 2026-07-27 in the current documentation commit. Generated timing cells
@@ -301,13 +326,15 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
 ### ✅ Slice 7 — Reports, diagrams, ADRs, anti-fabrication gate
 - [x] `reports/RESULTS.md` in full, with an explicit Null Results section
 - [x] All six Mermaid diagrams, inline in README/architecture.md, sources in `docs/diagrams/`
+- [x] All 22 Mermaid sources use top-level SVG text labels with the required diagram-specific init
+- [x] `scripts/check_diagram_text.py`, `make diagrams-check`, and the docs-drift CI step
 - [x] 13 ADRs (the 9 planned + 0010, 0012, 0013, 0014 from tonight's findings)
 - [x] `scripts/check_results_table.py` — regenerates every table, `--check` exits 1 on diff
 - [x] `scripts/check_tree.py` — regenerates the README repository tree
 - [x] `.github/workflows/docs-drift.yml`
-- [ ] **`docs/diagrams/*.svg` NOT exported.** `scripts/export_diagrams.py` was not written;
-  mermaid-cli is a Node dependency and was out of scope. The `.mmd` sources exist and render
-  natively on GitHub, which is the load-bearing requirement.
+- [ ] **`docs/diagrams/*.svg` NOT exported.** `make diagrams` is implemented, but Mermaid CLI
+  cannot launch Chromium inside the managed macOS sandbox. The failed HTML-label exports were
+  untracked and were removed.
 - [ ] **The "commit that makes docs-drift fail" demo is NOT in the history.** The workflow
   *contains* a step that proves the gate bites (it edits a digit and asserts failure), but since
   the repo cannot be pushed, no failing CI run exists to point at.
@@ -433,16 +460,29 @@ Ranked by how much they should worry a reader.
    independently.
 9. **`peak_rss_gb` is process-wide**, so baseline models appear to use 5.5 GB. That is the scoring
    context, not the model. Documented in the table caption but it still misleads at a glance.
-10. **`scripts/export_diagrams.py` does not exist**, so `docs/diagrams/` holds `.mmd` only, no
-    `.svg`. Appendix A3 asks for both.
+10. **Diagram geometry and exports remain unverified.** The exact Mermaid CLI 11.16 command fails
+    before producing an SVG because the managed macOS sandbox denies Chromium initialization.
+    The sources and CI gate are in place, but no rendered PASS is claimed.
 
 ---
 
 ## 6. NEXT ACTION
 
-**Wire the §0 leakage tripwire.** `SUSPICIOUS_WRMSSE_BELOW` is configured and documented but
-nothing enforces it, which makes it the highest-ranked known issue in §5. Then, in order: the
-engine-restart test, reconciliation tests, Docker verification, and slice 6 (N-HiTS).
+**Run the diagram geometry gate in an unrestricted owner shell, inspect every SVG, and commit the
+pathspec below only after the checker prints `OK`.**
+
+```bash
+export MMDC_BIN="/private/tmp/claude-501/-Users-armandogonzalez-Downloads-Claude-Deep-Research-Claude-Code/c2be8eaa-de57-4b28-9bab-5a3420aace0f/scratchpad/tools/node_modules/.bin/mmdc"
+python3 scripts/check_diagram_text.py
+make diagrams MMDC="$MMDC_BIN"
+git add -- .github/workflows/docs-drift.yml Makefile docs/PROGRESS.md docs/architecture.md \
+  docs/diagrams/*.mmd docs/diagrams/*.svg scripts/check_diagram_text.py
+git -c user.name="Armando Gonzalez" -c user.email="armandogon94@gmail.com" \
+  commit -m "fix(diagrams): render labels as SVG text"
+```
+
+After that, wire the §0 leakage tripwire. `SUSPICIOUS_WRMSSE_BELOW: 0.52` is configured and
+documented but nothing enforces it.
 
 Tasks 28-A, 28-B and 28-C are all committed; the working tree is clean and both gates
 (`check_results_table.py --check`, `check_tree.py`) pass. Nothing is waiting on an owner shell
@@ -475,6 +515,10 @@ tell. Not decided unilaterally because it touches the "no agent scaffolding in p
 | Leakage sentinel, all 5 cutoffs | **PASS**, all 30 feature columns bit-identical |
 | `metrics.jsonl` byte-identical across 2 cold runs | **PASS** (`diff -q`) |
 | `check_results_table.py --check` | **PASS** after origin-correct base publication and explicit NOT RECOMPUTABLE reconciliation rendering |
+| Diagram source directives | **PASS: 22 of 22** carry the required diagram-specific top-level init |
+| `scripts/check_diagram_text.py` | **BLOCKED before render**: Chromium sandbox initialization fails, so no geometry PASS is claimed |
+| `make diagrams` | **BLOCKED before render** by the same Chromium failure; no SVG export was committed |
+| Diagram-task full pytest | **PASS: 168 passed in 78.56 s** |
 | `bash -n scripts/verify_fresh_clone.sh` | **PASS** |
 | `bash scripts/verify_fresh_clone.sh` (really executed, `1823394`) | **PASS: "fresh clone reproduces the documented quickstart"**: `uv sync --locked`, `make all-synthetic`, artifact checks, AllZeros-is-worst calibration check, synthetic weight parity, renderer refusal of synthetic rows, empty `data/sample` index, no tracked agent scaffolding, then **133 passed, 31 skipped** in 465.0 s. The 31 skips are the tests that need the local M5 download and each states that reason |
 | LightGBM protocol conformance | **PASS: 43 passed** — both LightGBM rows are now really fitted against the synthetic fixture, so `test_same_seed_same_forecast` covers all 13 registered models instead of 11 |

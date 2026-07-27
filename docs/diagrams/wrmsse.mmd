@@ -1,14 +1,15 @@
+%%{init: {'htmlLabels': false, 'fontFamily': 'arial, helvetica, sans-serif', 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TD
     A[("train sales · per series")] --> B["find FIRST NON-ZERO sale"]
-    B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH TRAIN DAYS ONLY"]
+    B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH<br/>TRAIN DAYS ONLY"]
     C:::danger
     A2[("last 28 train days<br/>d_1914..d_1941<br/>x sell_price")] --> D["dollar sales<br/>3,900,976.02"]
-    D --> E["per-level normalised weights<br/>sum = 1.0 per level"]
+    D --> E["per-level normalised<br/>weights<br/>sum = 1.0 per level"]
     C --> F["per-series RMSSE"]
-    F --> G["weighted sum WITHIN level"]
+    F --> G["weighted sum<br/>WITHIN level"]
     E --> G
-    G --> H["UNWEIGHTED MEAN over 12 levels<br/>= WRMSSE"]
-    E -.-> V["VERIFIED: max |our weight -<br/>weights_evaluation.csv| = 5.0e-13<br/>over all 42,840 rows"]
+    G --> H["UNWEIGHTED MEAN<br/>over 12 levels<br/>= WRMSSE"]
+    E -.-> V["VERIFIED: max<br/>|our weight -<br/>weights_evaluation.csv|<br/>= 5.0e-13<br/>over all 42,840 rows"]
     V:::ok
     classDef danger fill:#7a1f1f,color:#fff,stroke-width:3px
     classDef ok fill:#14532d,color:#fff

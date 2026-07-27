@@ -14,6 +14,7 @@ CFG_SYNTHETIC ?= cfg/workflow_synthetic.yaml
 HP_GBM     ?= cfg/hp_lightgbm.json
 HP_NHITS   ?= cfg/hp_nhits.json
 PY         ?= uv run python
+MMDC       ?= npx --yes @mermaid-js/mermaid-cli@11.16.0
 
 # ADR 0007: the PUBLISHED number is always CPU. Override only for the local
 # MPS-vs-CPU benchmark, never for a results-table row.
@@ -22,7 +23,8 @@ export FORECAST_ACCELERATOR ?= cpu
 export PYTORCH_ENABLE_MPS_FALLBACK ?= 1
 
 .PHONY: help setup data sample synthetic hierarchy backtest classical gbm deep reconcile \
-        report figures test test-fast lint format types verify all all-sample all-synthetic \
+        report figures diagrams diagrams-check test test-fast lint format types verify all \
+        all-sample all-synthetic \
         clean-raw clean-runs bench-device
 
 help:  ## Show this help
@@ -74,6 +76,15 @@ report:  ## Regenerate every table in README.md and reports/RESULTS.md
 figures:  ## Regenerate every committed figure from reports/metrics.jsonl
 	$(PY) scripts/capture_screenshots.py
 
+diagrams:  ## Render every committed Mermaid SVG
+	@for source in docs/diagrams/*.mmd; do \
+	  svg="$${source%.mmd}.svg"; \
+	  $(MMDC) -i "$$source" -o "$$svg"; \
+	done
+
+diagrams-check:  ## Fail when rendered Mermaid text crosses its containing shape
+	MMDC_BIN="$(MMDC)" $(PY) scripts/check_diagram_text.py
+
 bench-device:  ## MPS vs CPU wall time + peak RSS (local only; never a published row)
 	$(PY) scripts/bench_device.py
 
@@ -113,6 +124,7 @@ all:  ## Full pipeline on the real panel, one heavy stage at a time
 	$(MAKE) reconcile
 	$(MAKE) report
 	$(MAKE) figures
+	$(MAKE) diagrams
 
 all-sample:  ## Full pipeline on the local-only M5 fixture (run make data && make sample first).
 	$(PY) 01_build_hierarchy.py -c $(CFG_SAMPLE)

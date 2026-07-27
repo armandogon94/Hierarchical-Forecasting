@@ -9,6 +9,8 @@ guarantee below covered every model except the one it matters most for.
 
 from __future__ import annotations
 
+import os
+from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
@@ -21,6 +23,24 @@ load_all_models()  # populate the registry before parametrize() reads available(
 
 N_SERIES, N_DAYS, HORIZON = 24, 120, 28
 SYNTHETIC_CONFIG = "cfg/workflow_synthetic.yaml"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def use_one_statsforecast_worker_when_process_pools_are_denied() -> Iterator[None]:
+    """Keep model assertions runnable where macOS semaphore queries are denied."""
+    try:
+        os.sysconf("SC_SEM_NSEMS_MAX")
+    except PermissionError:
+        from models.baselines import _StatsForecastAdapter
+
+        original_n_jobs = _StatsForecastAdapter._n_jobs
+        _StatsForecastAdapter._n_jobs = 1
+        try:
+            yield
+        finally:
+            _StatsForecastAdapter._n_jobs = original_n_jobs
+    else:
+        yield
 
 
 @pytest.fixture
