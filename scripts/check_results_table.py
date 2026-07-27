@@ -35,6 +35,8 @@ REQUIRED_DATASET = "m5-full"
 FORBIDDEN_FIXTURE_DATASETS = frozenset({"m5-sample", "synthetic"})
 BASELINE = "SeasonalNaive(7)"
 NOT_RECOMPUTABLE_STATUS = "NOT RECOMPUTABLE"
+RECONCILIATION_MODEL = "LightGBM-Tweedie (direct)"
+RECONCILIATION_FOLD = "holdout"
 
 # Fixed row order for Table 1. A row that has no measured data is emitted with EMPTY
 # cells and a stated reason -- never omitted, never filled with a plausible guess.
@@ -221,13 +223,14 @@ def table_per_level(rows: list[dict[str, Any]]) -> str:
         ("LightGBM-Tweedie (direct)", "none"),
         ("LightGBM-Tweedie (direct)", "MinT(ols)"),
     ]
+    data = [per_level(rows, m, "holdout", rec) for m, rec in cols]
+    reconciliation_label = "+ MinT(ols)" if data[-1] else "+ MinT(ols) (NOT RECOMPUTABLE)"
     labels = [
         "SeasonalNaive(7)",
         "best classical (ADIDA)",
         "LightGBM-Tweedie",
-        "+ MinT(ols) (NOT RECOMPUTABLE)",
+        reconciliation_label,
     ]
-    data = [per_level(rows, m, "holdout", rec) for m, rec in cols]
     out = [
         "| Level | Grouping | # series | " + " | ".join(labels) + " |",
         "|---|---|---|" + "---|" * len(labels),
@@ -241,7 +244,7 @@ def table_per_level(rows: list[dict[str, Any]]) -> str:
 def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
     """Table 3 — the reconciliation effect on the holdout, best base model."""
     rec = [r for r in read_jsonl(path) if r.get("dataset") == REQUIRED_DATASET]
-    model = "LightGBM-Tweedie (direct)"
+    model = RECONCILIATION_MODEL
     if not any(r["model"] == model for r in rec):
         model = BASELINE
     base_pl = per_level(rows, model, "holdout", "none")
@@ -387,7 +390,9 @@ def _finding_reconciliation(rec_path: Path, metric_rows: list[dict[str, Any]]) -
     not_recomputable = [
         row
         for row in metric_rows
-        if row.get("reconciler") != "none"
+        if row.get("model") == RECONCILIATION_MODEL
+        and row.get("fold") == RECONCILIATION_FOLD
+        and row.get("reconciler") != "none"
         and row.get("origin_weight_status") == NOT_RECOMPUTABLE_STATUS
     ]
     if not_recomputable:
@@ -405,7 +410,8 @@ def _finding_reconciliation(rec_path: Path, metric_rows: list[dict[str, Any]]) -
         r
         for r in read_jsonl(rec_path)
         if r.get("dataset") == REQUIRED_DATASET
-        and r.get("fold") == "holdout"
+        and r.get("model") == RECONCILIATION_MODEL
+        and r.get("fold") == RECONCILIATION_FOLD
         and r.get("delta_vs_base") is not None
     ]
     if not rows:
@@ -416,7 +422,10 @@ def _finding_reconciliation(rec_path: Path, metric_rows: list[dict[str, Any]]) -
         [
             r
             for r in read_jsonl(rec_path)
-            if r.get("dataset") == REQUIRED_DATASET and r.get("scope") == "not applicable"
+            if r.get("dataset") == REQUIRED_DATASET
+            and r.get("model") == RECONCILIATION_MODEL
+            and r.get("fold") == RECONCILIATION_FOLD
+            and r.get("scope") == "not applicable"
         ]
     )
     return (

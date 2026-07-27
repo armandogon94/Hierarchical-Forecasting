@@ -41,7 +41,7 @@ nothing left for a reconciler to fix.**
 - **A global LightGBM with a Tweedie objective reaches 0.6519 WRMSSE** on the exact M5 private-leaderboard window (`d_1942…d_1969`), against **0.8470** for `SeasonalNaive(7)`, an improvement of **0.1951**. Rolling-origin spread: 0.6531 ± 0.0694 over 4 folds.
 - **The entire intermittent-demand family LOSES to a 7-day seasonal naive.** Best of them is `ADIDA` at 0.9485 vs **0.8470**; `SeasonalNaive(7)` is better by 0.1015. Croston/ADIDA/IMAPA/TSB were designed for exactly this 68.0%-zero regime and weekly seasonality still beats all of them.
 - **Recursive multi-step is far worse than direct.** Same booster, same features: recursive 1.2578 vs direct 0.6519 (**+0.6059**). Feeding 28 predictions back into a 68%-zero history compounds error rather than propagating signal.
-- **Reconciliation WRMSSE is NOT RECOMPUTABLE.** saved reconciled forecast unavailable; 05_reconcile.py was not run. Its numbers are not republished.
+- **Forcing coherence buys nothing here, and that is the headline null result.** The best reconciler moves WRMSSE by **+0.0000** (`BottomUp`) and the worst by **+0.0047** (`MinT(wls_var)`). `BottomUp` is an *exact* no-op: a global bottom-level model aggregated through `S` is already coherent, so there is nothing left to reconcile. A further 3 reconciler runs are mathematically inapplicable because M5 is a grouped, not strictly hierarchical, structure (ADR 0014).
 - **The metric is calibrated against a fixed reference:** an all-zeros forecast scores 5.3907, and the recomputed dollar-sales weights match Walmart's published `weights_evaluation.csv` to **5.0e-13 across all 42,840 series**. The weight-parity gate runs before scoring.
 <!-- /TABLE:findings -->
 
@@ -105,7 +105,7 @@ rather than a win to be published. The modelling is downstream of that.
 ## Architecture
 
 ```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 60, 'rankSpacing': 70, 'padding': 14, 'useMaxWidth': true, 'htmlLabels': true}}}%%
+%%{init: {'htmlLabels': false, 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TD
     Z[("m5.zip · 48 MB<br/>sha256-verified")] -->|00_prepare_data| L[("data/interim/<br/>sales_long.parquet<br/>59,181,090 rows ·<br/>int16 y")]
     Z -->|00_prepare_data| H[("holdout_long.parquet<br/>d_1942..d_1969<br/>SEPARATE FILE")]
@@ -152,7 +152,7 @@ Full prose and all six diagrams: **[docs/architecture.md](docs/architecture.md)*
 ## The 12-level hierarchy
 
 ```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 60, 'rankSpacing': 70, 'padding': 14, 'useMaxWidth': true, 'htmlLabels': true}}}%%
+%%{init: {'htmlLabels': false, 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TB
     L1["L1 · Total · 1"]
     L2["L2 · State · 3"]
@@ -187,20 +187,20 @@ mathematically inapplicable here. This project forecasts at the bottom and aggre
 ### Table 2: Per-level WRMSSE decomposition
 
 <!-- TABLE:per_level -->
-| Level | Grouping | # series | SeasonalNaive(7) | best classical (ADIDA) | LightGBM-Tweedie | + MinT(ols) (NOT RECOMPUTABLE) |
+| Level | Grouping | # series | SeasonalNaive(7) | best classical (ADIDA) | LightGBM-Tweedie | + MinT(ols) |
 |---|---|---|---|---|---|---|
-| 1 | Total | 1 | 0.5600 | 0.8939 | 0.4030 |  |
-| 2 | State | 3 | 0.6731 | 0.9091 | 0.4668 |  |
-| 3 | Store | 10 | 0.7176 | 0.9179 | 0.5367 |  |
-| 4 | Category | 3 | 0.6230 | 0.9062 | 0.4700 |  |
-| 5 | Department | 7 | 0.7082 | 0.9637 | 0.5616 |  |
-| 6 | State × Category | 9 | 0.7600 | 0.9362 | 0.5469 |  |
-| 7 | State × Dept | 21 | 0.8292 | 0.9802 | 0.6341 |  |
-| 8 | Store × Category | 30 | 0.8008 | 0.9348 | 0.6110 |  |
-| 9 | Store × Dept | 70 | 0.8881 | 0.9761 | 0.6970 |  |
-| 10 | Item | 3,049 | 1.2233 | 1.0575 | 1.0250 |  |
-| 11 | State × Item | 9,147 | 1.2045 | 0.9883 | 0.9650 |  |
-| 12 | Item × Store | 30,490 | 1.1764 | 0.9183 | 0.9054 |  |
+| 1 | Total | 1 | 0.5600 | 0.8939 | 0.4030 | 0.4030 |
+| 2 | State | 3 | 0.6731 | 0.9091 | 0.4668 | 0.4668 |
+| 3 | Store | 10 | 0.7176 | 0.9179 | 0.5367 | 0.5367 |
+| 4 | Category | 3 | 0.6230 | 0.9062 | 0.4700 | 0.4700 |
+| 5 | Department | 7 | 0.7082 | 0.9637 | 0.5616 | 0.5616 |
+| 6 | State × Category | 9 | 0.7600 | 0.9362 | 0.5469 | 0.5469 |
+| 7 | State × Dept | 21 | 0.8292 | 0.9802 | 0.6341 | 0.6341 |
+| 8 | Store × Category | 30 | 0.8008 | 0.9348 | 0.6110 | 0.6110 |
+| 9 | Store × Dept | 70 | 0.8881 | 0.9761 | 0.6970 | 0.6970 |
+| 10 | Item | 3,049 | 1.2233 | 1.0575 | 1.0250 | 1.0250 |
+| 11 | State × Item | 9,147 | 1.2045 | 0.9883 | 0.9650 | 0.9673 |
+| 12 | Item × Store | 30,490 | 1.1764 | 0.9183 | 0.9054 | 0.9396 |
 <!-- /TABLE:per_level -->
 
 ---
@@ -463,7 +463,7 @@ uv run python 05_reconcile.py -c cfg/workflow_m5_full.yaml
 ## The metric
 
 ```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 60, 'rankSpacing': 70, 'padding': 14, 'useMaxWidth': true, 'htmlLabels': true}}}%%
+%%{init: {'htmlLabels': false, 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TD
     A[("train sales · per series")] --> B["find FIRST NON-ZERO sale"]
     B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH<br/>TRAIN DAYS ONLY"]
@@ -506,7 +506,7 @@ against the training tail. `SUSPICIOUS_WRMSSE_BELOW: 0.52` in
 ## Reconciliation
 
 ```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 60, 'rankSpacing': 70, 'padding': 14, 'useMaxWidth': true, 'htmlLabels': true}}}%%
+%%{init: {'htmlLabels': false, 'flowchart': {'htmlLabels': false, 'padding': 16, 'nodeSpacing': 60, 'rankSpacing': 70, 'useMaxWidth': true}}}%%
 flowchart TD
     Y[("base forecasts yhat<br/>42,840 x 28")] --> P{"P · mapping matrix"}
     P -->|BottomUp| P1["P selects bottom rows<br/>MEASURED: exact no-op"]
@@ -542,12 +542,12 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
 | base (unreconciled) | full (42,840) |  | 0.6519 |  | 0.4030 | 0.9054 |  |  |
-| BottomUp | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.0 | 2.02 |
-| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 0.6 | 0.00 |
-| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.6 | 0.00 |
-| MinT(ols) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 1.0 | 2.02 |
-| MinT(wls_struct) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.2 | 2.02 |
-| MinT(wls_var) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.2 | 2.02 |
+| BottomUp | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.0 | 2.59 |
+| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 1.0 | 0.00 |
+| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.8 | 0.00 |
+| MinT(ols) | full (42,840) | 0.0e+00 | 0.6549 | +0.0030 | 0.4030 | 0.9396 | 1.8 | 2.63 |
+| MinT(wls_struct) | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.4 | 2.63 |
+| MinT(wls_var) | full (42,840) | 0.0e+00 | 0.6566 | +0.0047 | 0.4079 | 0.9116 | 335.6 | 2.64 |
 | MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.0 | 0.00 |
 <!-- /TABLE:reconciliation -->
 

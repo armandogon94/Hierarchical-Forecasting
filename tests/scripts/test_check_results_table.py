@@ -14,6 +14,7 @@ from scripts.check_results_table import (
     per_level,
     table_compute,
     table_headline,
+    table_per_level,
     table_reconciliation,
 )
 from utils.runs import append_jsonl
@@ -127,3 +128,79 @@ def test_reconciliation_finding_uses_four_decimal_metrics(tmp_path: Path) -> Non
 
     assert "**+0.0002**" in finding
     assert "**+0.0013**" in finding
+
+
+def test_reconciliation_finding_scopes_status_and_deltas_to_table_model_holdout(
+    tmp_path: Path,
+) -> None:
+    companion = tmp_path / "reconciliation.jsonl"
+    append_jsonl(
+        companion,
+        [
+            {
+                "dataset": "m5-full",
+                "model": "LightGBM-Tweedie (direct)",
+                "fold": "holdout",
+                "reconciler": "BottomUp",
+                "delta_vs_base": 0.0,
+                "scope": "full (42,840)",
+            },
+            {
+                "dataset": "m5-full",
+                "model": "LightGBM-Tweedie (direct)",
+                "fold": "holdout",
+                "reconciler": "MinT(wls_var)",
+                "delta_vs_base": 0.004702515,
+                "scope": "full (42,840)",
+            },
+            {
+                "dataset": "m5-full",
+                "model": "ADIDA",
+                "fold": "holdout",
+                "reconciler": "MinT(ols)",
+                "delta_vs_base": -0.5,
+                "scope": "full (42,840)",
+            },
+        ],
+    )
+    metric_rows = [
+        {
+            "dataset": "m5-full",
+            "model": "ADIDA",
+            "fold": "holdout",
+            "reconciler": "MinT(ols)",
+            "origin_weight_status": "NOT RECOMPUTABLE",
+        },
+        {
+            "dataset": "m5-full",
+            "model": "LightGBM-Tweedie (direct)",
+            "fold": "fold_4",
+            "reconciler": "MinT(ols)",
+            "origin_weight_status": "NOT RECOMPUTABLE",
+        },
+    ]
+
+    finding = _finding_reconciliation(companion, metric_rows)
+
+    assert "NOT RECOMPUTABLE" not in finding
+    assert "**+0.0000** (`BottomUp`)" in finding
+    assert "**+0.0047** (`MinT(wls_var)`)" in finding
+    assert "-0.5000" not in finding
+
+
+def test_per_level_table_drops_stale_reconciliation_status_when_measured() -> None:
+    rows = [
+        {
+            "dataset": "m5-full",
+            "model": "LightGBM-Tweedie (direct)",
+            "fold": "holdout",
+            "reconciler": "MinT(ols)",
+            "level": 1,
+            "rmsse": 0.402982491,
+        }
+    ]
+
+    table = table_per_level(rows)
+
+    assert "| + MinT(ols) |" in table
+    assert "MinT(ols) (NOT RECOMPUTABLE)" not in table

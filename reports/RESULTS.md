@@ -46,8 +46,9 @@ Two consequences are stated rather than hidden:
   at all.
 - The rescore uses the saved **float32** forecast arrays, the durable evidence from each run. The
   recursive-LightGBM holdout is `1.2578`. The engine scores the exact float32 bits it persists, so
-  any later rescore evaluates the same prediction data. Reconciliation has no saved arrays, which
-  is why §5 is `NOT RECOMPUTABLE`.
+  any later rescore evaluates the same prediction data. Reconciliation was rerun for the Table 3
+  base model on the holdout. Other base models retain their unavailable status and remain outside
+  Table 3's scope.
 
 ---
 
@@ -141,20 +142,20 @@ comparison is a deliverable, not because it flatters anything.
 ## 4. Per-level decomposition
 
 <!-- TABLE:per_level -->
-| Level | Grouping | # series | SeasonalNaive(7) | best classical (ADIDA) | LightGBM-Tweedie | + MinT(ols) (NOT RECOMPUTABLE) |
+| Level | Grouping | # series | SeasonalNaive(7) | best classical (ADIDA) | LightGBM-Tweedie | + MinT(ols) |
 |---|---|---|---|---|---|---|
-| 1 | Total | 1 | 0.5600 | 0.8939 | 0.4030 |  |
-| 2 | State | 3 | 0.6731 | 0.9091 | 0.4668 |  |
-| 3 | Store | 10 | 0.7176 | 0.9179 | 0.5367 |  |
-| 4 | Category | 3 | 0.6230 | 0.9062 | 0.4700 |  |
-| 5 | Department | 7 | 0.7082 | 0.9637 | 0.5616 |  |
-| 6 | State × Category | 9 | 0.7600 | 0.9362 | 0.5469 |  |
-| 7 | State × Dept | 21 | 0.8292 | 0.9802 | 0.6341 |  |
-| 8 | Store × Category | 30 | 0.8008 | 0.9348 | 0.6110 |  |
-| 9 | Store × Dept | 70 | 0.8881 | 0.9761 | 0.6970 |  |
-| 10 | Item | 3,049 | 1.2233 | 1.0575 | 1.0250 |  |
-| 11 | State × Item | 9,147 | 1.2045 | 0.9883 | 0.9650 |  |
-| 12 | Item × Store | 30,490 | 1.1764 | 0.9183 | 0.9054 |  |
+| 1 | Total | 1 | 0.5600 | 0.8939 | 0.4030 | 0.4030 |
+| 2 | State | 3 | 0.6731 | 0.9091 | 0.4668 | 0.4668 |
+| 3 | Store | 10 | 0.7176 | 0.9179 | 0.5367 | 0.5367 |
+| 4 | Category | 3 | 0.6230 | 0.9062 | 0.4700 | 0.4700 |
+| 5 | Department | 7 | 0.7082 | 0.9637 | 0.5616 | 0.5616 |
+| 6 | State × Category | 9 | 0.7600 | 0.9362 | 0.5469 | 0.5469 |
+| 7 | State × Dept | 21 | 0.8292 | 0.9802 | 0.6341 | 0.6341 |
+| 8 | Store × Category | 30 | 0.8008 | 0.9348 | 0.6110 | 0.6110 |
+| 9 | Store × Dept | 70 | 0.8881 | 0.9761 | 0.6970 | 0.6970 |
+| 10 | Item | 3,049 | 1.2233 | 1.0575 | 1.0250 | 1.0250 |
+| 11 | State × Item | 9,147 | 1.2045 | 0.9883 | 0.9650 | 0.9673 |
+| 12 | Item × Store | 30,490 | 1.1764 | 0.9183 | 0.9054 | 0.9396 |
 <!-- /TABLE:per_level -->
 
 The pattern is monotone and worth naming: **every model does better at aggregate levels than at
@@ -177,18 +178,18 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
 | base (unreconciled) | full (42,840) |  | 0.6519 |  | 0.4030 | 0.9054 |  |  |
-| BottomUp | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.0 | 2.02 |
-| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 0.6 | 0.00 |
-| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.6 | 0.00 |
-| MinT(ols) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 1.0 | 2.02 |
-| MinT(wls_struct) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.2 | 2.02 |
-| MinT(wls_var) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.2 | 2.02 |
+| BottomUp | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.0 | 2.59 |
+| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 1.0 | 0.00 |
+| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.8 | 0.00 |
+| MinT(ols) | full (42,840) | 0.0e+00 | 0.6549 | +0.0030 | 0.4030 | 0.9396 | 1.8 | 2.63 |
+| MinT(wls_struct) | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.4 | 2.63 |
+| MinT(wls_var) | full (42,840) | 0.0e+00 | 0.6566 | +0.0047 | 0.4079 | 0.9116 | 335.6 | 2.64 |
 | MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.0 | 0.00 |
 <!-- /TABLE:reconciliation -->
 
-**Reconciliation WRMSSE is not recomputable from the saved evidence.** Reconciled forecast
-arrays were not saved, and `05_reconcile.py` was not run. Table 3 publishes the structural
-outcomes and measured solve resources without publishing WRMSSE values or deltas for those rows.
+Table 3 publishes the rerun holdout measurements for its named base model. The generated Key
+Findings bullet reads the same model and fold, so unavailable rows for other base models cannot
+mask this measured null result.
 
 Our base forecasts are produced at the **bottom level** and aggregated upward through `S`. A
 forecast built that way is *already* bottom-up coherent: `S @ yhat_bottom` satisfies every
@@ -201,7 +202,8 @@ adding-up constraint by construction. So:
   bottom-block identification.
 - **`MinTrace` variants can only redistribute existing error.** Given an already-coherent input
   they have no incoherence to remove, so any change they make is a reallocation of error between
-  levels rather than a reduction of it. The legacy deltas are intentionally not repeated here.
+  levels rather than a reduction of it. The measured deltas appear in Table 3 and the generated
+  Key Findings bullet.
 - **`TopDown` and `MiddleOut` are mathematically inapplicable.** `hierarchicalforecast` refuses
   them: `Top-down reconciliation requires strictly hierarchical structures.` The M5 12-level
   structure is a **grouped** hierarchy — `Level 10 (Item)` aggregates across all stores, cutting
