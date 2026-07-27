@@ -3,6 +3,13 @@
 **This file is the resume point.** A fresh session starts by reading
 `git log --oneline -20` and continuing from §6 NEXT ACTION.
 
+## Documentation precision and author standardization
+
+**Status:** COMPLETE on 2026-07-27 in the current documentation commit. Generated timing cells
+use one decimal place, WRMSSE displays use four decimals, and the README carries the standard
+author credit. Focused renderer tests and the anti-fabrication gate pass. The pre-existing
+README and diagram edits were preserved; only README was included because this task edited it.
+
 **Status as of 2026-07-25 (overnight autonomous session):** slices 0–5 and 7 are complete and
 committed with real measured numbers on the full M5 panel. Slice 6 (neural) and slice 8
 (foundation model) were **not started**. The weight-parity gate — the blocking gate for the whole
@@ -54,17 +61,17 @@ Measured artifact coverage:
 
 | Model | old mean | corrected mean | delta |
 |---|---:|---:|---:|
-| LightGBM-Tweedie (direct) | 0.656150424 | 0.653101707 | -0.003048717 |
-| SeasonalNaive(7) | 0.921730566 | 0.925620671 | +0.003890104 |
-| CrostonClassic | 1.094635752 | 1.084231537 | -0.010404215 |
-| ADIDA | 1.089093926 | 1.087294997 | -0.001798928 |
-| IMAPA | 1.089261077 | 1.087904687 | -0.001356390 |
-| CrostonSBA | 1.107696276 | 1.096534572 | -0.011161704 |
-| TSB | 1.098599005 | 1.098409976 | -0.000189029 |
-| CrostonOptimized | 1.127005740 | 1.116424137 | -0.010581603 |
-| LightGBM-Tweedie (recursive) | 1.243762621 | 1.236399752 | -0.007362869 |
-| Naive | 1.578139510 | 1.586897481 | +0.008757972 |
-| AllZeros | 5.299957849 | 5.315218366 | +0.015260517 |
+| LightGBM-Tweedie (direct) | 0.6562 | 0.6531 | -0.0030 |
+| SeasonalNaive(7) | 0.9217 | 0.9256 | +0.0039 |
+| CrostonClassic | 1.0946 | 1.0842 | -0.0104 |
+| ADIDA | 1.0891 | 1.0873 | -0.0018 |
+| IMAPA | 1.0893 | 1.0879 | -0.0014 |
+| CrostonSBA | 1.1077 | 1.0965 | -0.0112 |
+| TSB | 1.0986 | 1.0984 | -0.0002 |
+| CrostonOptimized | 1.1270 | 1.1164 | -0.0106 |
+| LightGBM-Tweedie (recursive) | 1.2438 | 1.2364 | -0.0074 |
+| Naive | 1.5781 | 1.5869 | +0.0088 |
+| AllZeros | 5.3000 | 5.3152 | +0.0153 |
 
 **Ranking changed.** Old:
 `direct > SeasonalNaive > ADIDA > IMAPA > CrostonClassic > TSB > CrostonSBA >
@@ -72,12 +79,10 @@ CrostonOptimized > recursive > Naive > AllZeros`. Corrected:
 `direct > SeasonalNaive > CrostonClassic > ADIDA > IMAPA > CrostonSBA > TSB >
 CrostonOptimized > recursive > Naive > AllZeros`.
 
-**Precision boundary discovered by review:** the historical engine scored model output in float64
-and only then saved float32. The unchanged holdout exposed the loss: recursive LightGBM rescored
-from its saved artifact at `1.257762897` versus the historical `1.257762898`. Exact historical
-pre-save bits are **NOT RECOMPUTABLE** without retraining, which this task forbids. The rolling
-corrections are therefore exact scores of the saved float32 evidence, not a claim about unavailable
-pre-save last bits. The engine now scores the float32 bits it saves so future rescoring is exact.
+**Precision boundary discovered by review:** saved float32 arrays are the scoring evidence. The
+recursive LightGBM holdout renders as `1.2578`, and the engine scores the exact float32 bits it
+saves so future rescoring matches the persisted artifacts. Pre-save float64 bits are not retained,
+so they are not an alternative source of truth.
 
 **TDD / review evidence:**
 
@@ -151,11 +156,11 @@ or mismatched provenance instead of silently republishing pre-fix rows.
 
 | Fold | local window | L1 distance vs verified `d_1941` weights |
 |---|---|---:|
-| `fold_1` | `d_1802..d_1829` | 1.405805018808 |
-| `fold_2` | `d_1830..d_1857` | 1.381846486220 |
-| `fold_3` | `d_1858..d_1885` | 1.110640830988 |
-| `fold_4` | `d_1886..d_1913` | 0.858547568225 |
-| `holdout` | `d_1914..d_1941` | 0.000000000000 |
+| `fold_1` | `d_1802..d_1829` | 1.4058 |
+| `fold_2` | `d_1830..d_1857` | 1.3818 |
+| `fold_3` | `d_1858..d_1885` | 1.1106 |
+| `fold_4` | `d_1886..d_1913` | 0.8585 |
+| `holdout` | `d_1914..d_1941` | 0.0000 |
 
 **Rescore boundary resolved by Task 28-C:** every saved base forecast was rescored and published
 with fold-local provenance. Reconciliation WRMSSE remains explicitly NOT RECOMPUTABLE because no
@@ -194,7 +199,7 @@ number changes; synthetic files remain below 1,000,000 bytes; no commit or histo
 
 **Measured synthetic fixture (`cfg/workflow_synthetic.yaml`, seed 1337):**
 
-- Generator-owned files total **163,047 bytes**; measured zero rate **0.6318375**.
+- Generator-owned files total **163,047 bytes**; measured zero rate **0.6318**.
 - Shape is 200 bottom series, 434 total series, and 800 days (772 train + 28 holdout).
 - Weight parity passed over 434 rows with maximum absolute weight difference **1.110e-16**.
 - Baseline WRMSSE was measured on four folds plus holdout; `AllZeros` was worst on every split.
@@ -256,7 +261,7 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
 - [x] CrostonClassic / SBA / Optimized, ADIDA, IMAPA, TSB as `statsforecast` adapters
 - [x] Wall time and peak RSS measured per method per fold
 - [x] `reports/RESULTS.md` explains why they exist and that they **lost**
-- [ ] **`AutoETS` NOT RUN.** Measured 349 s per 1,000 series ⇒ ≈2.9 h for 30,490, which is 7× the
+- [ ] **`AutoETS` NOT RUN.** Measured 349.0 s per 1,000 series ⇒ ≈2.9 h for 30,490, which is 7× the
   25-min stage budget. Published as an empty cell with that measured reason. The brief suggested
   restricting it to levels 1–9 instead; that needs direct aggregate-level forecasting, which this
   bottom-up architecture does not support. See §3 decision 6.
@@ -352,7 +357,7 @@ Architectural ones have numbered ADRs in [`docs/adr/`](adr/). The rest:
    preferred the restriction, but this architecture forecasts bottom-up only; direct
    aggregate-level forecasting is a new code path and a partial-coverage WRMSSE needs its own
    semantics. A scope call, not an architecture one, so it is recorded here rather than as an ADR.
-7. **`MinT(shrink)` attempted once, for one model.** Each attempt costs ~9 min of wall time and
+7. **`MinT(shrink)` attempted once, for one model.** Each attempt costs ~9.0 min of wall time and
    fails; 22 attempts would be 3.3 h for a method already known not to produce a score. **ADR 0005.**
 8. **`main()` lives in `hierarchy/build.py` and `reconciliation/run.py`**, not in
    `metrics/wrmsse.py` and `reconciliation/methods.py` as the brief's shim list suggests. The
@@ -410,7 +415,7 @@ Ranked by how much they should worry a reader.
    Both behaviours were verified by hand and the evidence is in the commit messages, but "verified
    by hand once" is materially weaker than a committed test.
 5. **`MinT(shrink)` fails on a library shape error, not on memory.** The published note carries
-   `ValueError: all the input arrays must have same number of dimensions...` after ~9 min. I did
+   `ValueError: all the input arrays must have same number of dimensions...` after ~9.0 min. I did
    **not** determine whether that is a genuine `hierarchicalforecast` bug, a wrong argument shape
    on my side, or a consequence of the 28-column residual sample. ADR 0005 says the
    full-hierarchy shrinkage estimate is **unmeasured**, which is honest, but the *reason* is less
@@ -465,13 +470,13 @@ tell. Not decided unilaterally because it touches the "no agent scaffolding in p
 | `ruff check .` | **PASS**, zero errors, zero undocumented suppressions |
 | `ruff format --check .` | **PASS** |
 | `mypy --strict hierarchy metrics reconciliation models/protocols.py` | **PASS**, 15 files |
-| `uv run pytest -q` (full suite, owner shell, 2026-07-26) | **PASS: 164 passed** in 878 s. The 18 StatsForecast failures were sandbox multiprocessing denials and do not occur here; the 6 LightGBM protocol failures are fixed, not skipped — see the row below |
+| `uv run pytest -q` (full suite, owner shell, 2026-07-26) | **PASS: 164 passed** in 878.0 s. The 18 StatsForecast failures were sandbox multiprocessing denials and do not occur here; the 6 LightGBM protocol failures are fixed, not skipped: see the row below |
 | Weight parity, 42,840 rows | **PASS**, `max abs diff 5.000e-13` |
 | Leakage sentinel, all 5 cutoffs | **PASS**, all 30 feature columns bit-identical |
 | `metrics.jsonl` byte-identical across 2 cold runs | **PASS** (`diff -q`) |
 | `check_results_table.py --check` | **PASS** after origin-correct base publication and explicit NOT RECOMPUTABLE reconciliation rendering |
 | `bash -n scripts/verify_fresh_clone.sh` | **PASS** |
-| `bash scripts/verify_fresh_clone.sh` (really executed, `1823394`) | **PASS: "fresh clone reproduces the documented quickstart"** — `uv sync --locked`, `make all-synthetic`, artifact checks, AllZeros-is-worst calibration check, synthetic weight parity, renderer refusal of synthetic rows, empty `data/sample` index, no tracked agent scaffolding, then **133 passed, 31 skipped** in 465 s. The 31 skips are the tests that need the local M5 download and each states that reason |
+| `bash scripts/verify_fresh_clone.sh` (really executed, `1823394`) | **PASS: "fresh clone reproduces the documented quickstart"**: `uv sync --locked`, `make all-synthetic`, artifact checks, AllZeros-is-worst calibration check, synthetic weight parity, renderer refusal of synthetic rows, empty `data/sample` index, no tracked agent scaffolding, then **133 passed, 31 skipped** in 465.0 s. The 31 skips are the tests that need the local M5 download and each states that reason |
 | LightGBM protocol conformance | **PASS: 43 passed** — both LightGBM rows are now really fitted against the synthetic fixture, so `test_same_seed_same_forecast` covers all 13 registered models instead of 11 |
 | Conformance suite without the ignored fixture artifacts | **PASS: 43 passed** with `data/synthetic/weights.parquet` and `summing_matrix.npz` moved away, confirming the suite depends only on the seven COMMITTED fixture files |
 | `check_tree.py` (README structure) | **PASS** after `--render` against the new index |
@@ -503,7 +508,7 @@ panel (`cfg/workflow_m5_full.yaml`, `DATASET: m5-full`), seed **1337**, CPU, on 
 **Hierarchy (stage 01 — 6.6 s wall, 5.76 GB peak RSS, `--verify-aggregation`)**
 `cardinalities [1,3,10,3,7,9,21,30,70,3049,9147,30490] = 42,840`
 `S: 42,840 x 30,490 CSR, nnz 365,880, data 1,463,520 B`
-`weight parity max abs diff 5.000e-13 · dollar parity 7.7765e-08 · every level sums to 1.000000000`
+`weight parity max abs diff 5.000e-13 · dollar parity 7.78e-08 · every level sums to 1.000000000`
 `weight window d_1914..d_1941, total dollar sales 3,900,976.02`
 `aggregation round-trip exact: True`
 

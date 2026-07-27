@@ -63,7 +63,7 @@ nothing left for a reconciler to fix.**
 | ADIDA | intermittent | none | 0.9485 | 1.0873 ± 0.0305 | +0.1015 | 13.8 | 0.0 | 2.00 | cpu |
 | IMAPA | intermittent | none | 0.9544 | 1.0879 ± 0.0323 | +0.1074 | 18.8 | 0.0 | 2.58 | cpu |
 | TSB | intermittent | none | 0.9969 | 1.0984 ± 0.0346 | +0.1499 | 11.2 | 0.0 | 2.74 | cpu |
-| AutoETS | classical | none |  | |  | |  | | *not run: measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
+| AutoETS | classical | none |  | |  | |  | | *not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
 | LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
 | N-HiTS | neural | none |  | |  | |  | | *not run; see docs/PROGRESS.md; slice 6 not reached* |
@@ -72,7 +72,7 @@ nothing left for a reconciler to fix.**
 <img src="reports/figures/fold_spread.png" width="820" alt="Holdout WRMSSE versus 4-fold rolling-origin mean and standard deviation for every model, ordered best to worst.">
 
 <sub>Seed `1337`. Reproduce with `make all`. Hardware: Apple Silicon, 10 cores (4P+6E), 32 GB
-RAM, macOS 26.5. Every model is CPU (ADR 0007); there is no Metal backend for LightGBM on
+RAM, macOS 26.5. Every model is CPU; there is no Metal backend for LightGBM on
 macOS arm64. The all-zeros row is the metric's calibration reference. `Peak RSS` is
 process-wide, so it includes the ~5 GB scoring context the engine already holds; it is not the
 model's own footprint. **For external context only: the M5 Accuracy competition winner scored
@@ -105,14 +105,15 @@ rather than a win to be published. The modelling is downstream of that.
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Z[("m5.zip · 48 MB<br/>sha256-verified")] -->|00_prepare_data| L[("data/interim/sales_long.parquet<br/>59,181,090 rows · int16 y")]
+%%{init: {'flowchart': {'nodeSpacing': 60, 'rankSpacing': 70, 'padding': 14, 'useMaxWidth': true, 'htmlLabels': true}}}%%
+flowchart TD
+    Z[("m5.zip · 48 MB<br/>sha256-verified")] -->|00_prepare_data| L[("data/interim/<br/>sales_long.parquet<br/>59,181,090 rows ·<br/>int16 y")]
     Z -->|00_prepare_data| H[("holdout_long.parquet<br/>d_1942..d_1969<br/>SEPARATE FILE")]
     L -->|01_build_hierarchy| S[["S sparse<br/>42,840 x 30,490<br/>365,880 nnz"]]
     L -->|01_build_hierarchy| W[["weights · 42,840<br/>sum=1.0 per level<br/>parity 5.0e-13"]]
     S --> B
-    L -->|"02 baselines<br/>02 classical<br/>03 gbm"| B[("runs/run_N/forecasts/base")]
-    B -->|05_reconcile| C[("coherent forecasts<br/>assert ||S y_b - y_a||inf < 1e-6")]
+    L -->|"02 baselines<br/>02 classical<br/>03 gbm"| B[("runs/run_N/<br/>forecasts/base")]
+    B -->|05_reconcile| C[("coherent forecasts<br/>assert ||S y_b -<br/>y_a||inf < 1e-6")]
     W --> E
     H --> E
     C -->|06 evaluate| E[("reports/metrics.jsonl")]
@@ -151,6 +152,7 @@ Full prose and all six diagrams: **[docs/architecture.md](docs/architecture.md)*
 ## The 12-level hierarchy
 
 ```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 60, 'rankSpacing': 70, 'padding': 14, 'useMaxWidth': true, 'htmlLabels': true}}}%%
 flowchart TB
     L1["L1 · Total · 1"]
     L2["L2 · State · 3"]
@@ -162,8 +164,8 @@ flowchart TB
     L8["L8 · Store x Category · 30"]
     L9["L9 · Store x Dept · 70"]
     L10["L10 · Item · 3,049"]
-    L11["L11 · State x Item · 9,147"]
-    L12["L12 · Item x Store · 30,490<br/>68.0% zeros · 44.1% launch mid-panel"]
+    L11["L11 · State x Item<br/>· 9,147"]
+    L12["L12 · Item x Store<br/>· 30,490<br/>68.0% zeros ·<br/>44.1% launch mid-panel"]
     L1 --> L2 --> L3
     L1 --> L4 --> L5
     L2 --> L6 --> L7
@@ -180,9 +182,7 @@ flowchart TB
 across *all ten stores*, cutting straight across `L3 Store`, and `L6 State×Category` is not
 nested under `L3 Store`. This is a **grouped** hierarchy, not a tree: no bottom series has a
 unique parent. That single structural fact is why top-down and middle-out reconciliation are
-mathematically inapplicable here
-([ADR 0014](docs/adr/0014-m5-is-a-grouped-not-hierarchical-structure.md)). This project forecasts
-at the bottom and aggregates upward.
+mathematically inapplicable here. This project forecasts at the bottom and aggregates upward.
 
 ### Table 2: Per-level WRMSSE decomposition
 
@@ -365,7 +365,7 @@ Hierarchical-Demand-Forecasting/
 ```bash
 # 1. Environment. Exact resolution from the committed lockfile.
 uv sync --locked
-brew install libomp          # macOS only: the lightgbm arm64 wheel needs it (ADR 0008)
+brew install libomp          # macOS only: the lightgbm arm64 wheel needs it
 
 # 2. Run the whole pipeline on the committed synthetic fixture.
 #    No network, credentials, Kaggle account, or M5 data.
@@ -394,7 +394,7 @@ Unpivots the 30,490 × 1,941 wide sales matrix in DuckDB, which spills to disk p
 #### Output
 `data/interim/sales_long.parquet`: `unique_id` (dict), `d` (int16), `y` (int16), **59,181,090
 rows**; plus `items.parquet` (30,490), `calendar.parquet` (1,969), `prices_daily.parquet`
-(47,735,397) and `holdout_long.parquet` (853,720, a separate file on purpose).
+(47,735,397). The 853,720 holdout rows live in their own `holdout_long.parquet` file.
 
 #### Usage
 ```bash
@@ -437,8 +437,7 @@ uv run python 02_backtest_baselines.py -c cfg/workflow_m5_full.yaml \
 
 One model over all 30,490 series on a 6,829,760 × 30 float32 design matrix, in both direct and
 recursive multi-step variants. **Must run in its own process** because torch and LightGBM in one
-interpreter is a measured SIGSEGV
-([ADR 0012](docs/adr/0012-torch-and-lightgbm-must-not-share-a-process.md)).
+interpreter is a measured SIGSEGV.
 
 #### Output
 Two extra model rows per fold, plus `reports/figures/gbm_vs_baseline_by_level.png`.
@@ -464,17 +463,18 @@ uv run python 05_reconcile.py -c cfg/workflow_m5_full.yaml
 ## The metric
 
 ```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 60, 'rankSpacing': 70, 'padding': 14, 'useMaxWidth': true, 'htmlLabels': true}}}%%
 flowchart TD
     A[("train sales · per series")] --> B["find FIRST NON-ZERO sale"]
-    B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH TRAIN DAYS ONLY"]
+    B --> C["scale denominator =<br/>mean squared 1-step diff<br/>over POST-LAUNCH<br/>TRAIN DAYS ONLY"]
     C:::danger
     A2[("last 28 train days<br/>d_1914..d_1941<br/>x sell_price")] --> D["dollar sales<br/>3,900,976.02"]
-    D --> E["per-level normalised weights<br/>sum = 1.0 per level"]
+    D --> E["per-level normalised<br/>weights<br/>sum = 1.0 per level"]
     C --> F["per-series RMSSE"]
-    F --> G["weighted sum WITHIN level"]
+    F --> G["weighted sum<br/>WITHIN level"]
     E --> G
-    G --> H["UNWEIGHTED MEAN over 12 levels<br/>= WRMSSE"]
-    E -.-> V["VERIFIED: max |our weight -<br/>weights_evaluation.csv| = 5.0e-13<br/>over all 42,840 rows"]
+    G --> H["UNWEIGHTED MEAN<br/>over 12 levels<br/>= WRMSSE"]
+    E -.-> V["VERIFIED: max<br/>|our weight -<br/>weights_evaluation.csv|<br/>= 5.0e-13<br/>over all 42,840 rows"]
     V:::ok
     classDef danger fill:#7a1f1f,color:#fff,stroke-width:3px
     classDef ok fill:#14532d,color:#fff
@@ -506,21 +506,22 @@ against the training tail. `SUSPICIOUS_WRMSSE_BELOW: 0.52` in
 ## Reconciliation
 
 ```mermaid
-flowchart LR
+%%{init: {'flowchart': {'nodeSpacing': 60, 'rankSpacing': 70, 'padding': 14, 'useMaxWidth': true, 'htmlLabels': true}}}%%
+flowchart TD
     Y[("base forecasts yhat<br/>42,840 x 28")] --> P{"P · mapping matrix"}
     P -->|BottomUp| P1["P selects bottom rows<br/>MEASURED: exact no-op"]
     P -->|"TopDown(fp)"| P2["P is a proportion vector<br/>REFUSED: needs a tree"]
     P -->|MiddleOut| P3["anchor at L9<br/>REFUSED: needs a tree"]
-    P -->|"MinT(ols)"| P4["P = (S'W^-1 S)^-1 S'W^-1<br/>W = I"]
+    P -->|"MinT(ols)"| P4["P = (S'W^-1 S)^-1<br/>S'W^-1<br/>W = I"]
     P -->|"MinT(wls_struct)"| P5["W = diag(structural)"]
     P -->|"MinT(wls_var)"| P6["W = diag(residual var)"]
-    P -->|"MinT(shrink)"| P7["W = shrunk covariance<br/>42,840^2 float64 = 14.7 GB"]
+    P -->|"MinT(shrink)"| P7["W = shrunk covariance<br/>42,840^2 float64<br/>= 14.7 GB"]
     P2:::wall
     P3:::wall
     P7:::wall
     P1 & P4 & P5 & P6 --> S[["S · summing matrix<br/>sparse, 365,880 nnz"]]
-    S --> T[("coherent ytilde = S P yhat")]
-    T --> A["assert ||S·ytilde_b - ytilde_a||inf < 1e-6<br/>at RUNTIME, every model x method"]
+    S --> T[("coherent ytilde =<br/>S P yhat")]
+    T --> A["assert ||S·ytilde_b -<br/>ytilde_a||inf < 1e-6<br/>at RUNTIME,<br/>every model x method"]
     A:::ok
     classDef wall fill:#7a1f1f,color:#fff
     classDef ok fill:#14532d,color:#fff
@@ -541,13 +542,13 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
 | base (unreconciled) | full (42,840) |  | 0.6519 |  | 0.4030 | 0.9054 |  |  |
-| BottomUp | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.01 | 2.02 |
-| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 0.55 | 0.00 |
-| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.55 | 0.00 |
-| MinT(ols) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.99 | 2.02 |
-| MinT(wls_struct) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.22 | 2.02 |
-| MinT(wls_var) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.20 | 2.02 |
-| MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.01 | 0.00 |
+| BottomUp | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.0 | 2.02 |
+| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 0.6 | 0.00 |
+| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.6 | 0.00 |
+| MinT(ols) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 1.0 | 2.02 |
+| MinT(wls_struct) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.2 | 2.02 |
+| MinT(wls_var) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.2 | 2.02 |
+| MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.0 | 0.00 |
 <!-- /TABLE:reconciliation -->
 
 <img src="reports/figures/reconciliation_delta.png" width="700" alt="Reconciliation WRMSSE is not recomputable because reconciled forecast arrays were not saved and reconciliation was not rerun.">
@@ -570,7 +571,7 @@ Zero hyperparameters live in Python; `make verify` greps for them.
 | `cfg/schema.py` | Pydantic validation: a typo fails at **load**, not hour 2 | with the schema |
 
 <details>
-<summary>Example: the hierarchy is data, including the gotcha</summary>
+<summary>Example: the hierarchy is data, including the key order</summary>
 
 ```yaml
   - level: 11
@@ -581,7 +582,7 @@ Zero hyperparameters live in Python; `make verify` greps for them.
 
 Level 11 is keyed `(state_id, item_id)` in `weights_evaluation.csv`: state first, the reverse
 of what "Item × State" suggests. The wrong order misaligns 9,147 series while still producing a
-plausible-looking score. Declaring it as data means it cannot be re-litigated in code, and
+plausible-looking score. Declaring it as data keeps the key order in configuration, and
 `tests/test_config.py` pins it.
 </details>
 
@@ -597,17 +598,17 @@ plausible-looking score. Declaring it as data means it cannot be re-litigated in
 | download m5.zip (48 MB) | `make data` | 3.4 |  | cpu |  | $0.00 |
 | prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu |  | $0.00 |
 | build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu |  | $0.00 |
-| fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
-| fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
-| fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
-| fit+predict CrostonClassic (mean of 5 folds) | `make backtest` | 12.5 | 3.54 | cpu | 0.3759 | $0.00 |
-| fit+predict CrostonSBA (mean of 5 folds) | `make backtest` | 14.6 | 3.47 | cpu | 0.4248 | $0.00 |
-| fit+predict CrostonOptimized (mean of 5 folds) | `make backtest` | 13.7 | 3.41 | cpu | 0.4039 | $0.00 |
-| fit+predict ADIDA (mean of 5 folds) | `make backtest` | 14.1 | 2.33 | cpu | 0.4512 | $0.00 |
-| fit+predict IMAPA (mean of 5 folds) | `make backtest` | 19.9 | 2.72 | cpu | 0.6656 | $0.00 |
-| fit+predict TSB (mean of 5 folds) | `make backtest` | 11.1 | 3.53 | cpu | 0.3673 | $0.00 |
-| fit+predict LightGBM-Tweedie (recursive) (mean of 5 folds) | `make gbm` | 172.5 | 10.69 | cpu | 5.1668 | $0.00 |
-| fit+predict LightGBM-Tweedie (direct) (mean of 5 folds) | `make gbm` | 92.7 | 7.65 | cpu | 3.0534 | $0.00 |
+| fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
+| fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
+| fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
+| fit+predict CrostonClassic (mean of 5 folds) | `make backtest` | 12.5 | 3.54 | cpu | 0.4 | $0.00 |
+| fit+predict CrostonSBA (mean of 5 folds) | `make backtest` | 14.6 | 3.47 | cpu | 0.4 | $0.00 |
+| fit+predict CrostonOptimized (mean of 5 folds) | `make backtest` | 13.7 | 3.41 | cpu | 0.4 | $0.00 |
+| fit+predict ADIDA (mean of 5 folds) | `make backtest` | 14.1 | 2.33 | cpu | 0.5 | $0.00 |
+| fit+predict IMAPA (mean of 5 folds) | `make backtest` | 19.9 | 2.72 | cpu | 0.7 | $0.00 |
+| fit+predict TSB (mean of 5 folds) | `make backtest` | 11.1 | 3.53 | cpu | 0.4 | $0.00 |
+| fit+predict LightGBM-Tweedie (recursive) (mean of 5 folds) | `make gbm` | 172.5 | 10.69 | cpu | 5.2 | $0.00 |
+| fit+predict LightGBM-Tweedie (direct) (mean of 5 folds) | `make gbm` | 92.7 | 7.65 | cpu | 3.1 | $0.00 |
 <!-- /TABLE:compute -->
 
 No paid API is used anywhere in this project, so the USD column reads `$0.00` in every row.
@@ -625,12 +626,10 @@ No paid API is used anywhere in this project, so the USD column reads `$0.00` in
 - **Byte-identical re-runs.** Two cold `make backtest` runs at seed 1337 on the same commit
   produce byte-identical `reports/metrics.jsonl` (verified with `diff -q`). Wall-clock
   measurements live in a *separate* `reports/compute.jsonl` because a timing cannot be
-  byte-reproducible
-  ([ADR 0009](docs/adr/0009-results-tables-are-generated-not-typed.md)).
+  byte-reproducible.
 - **The published numbers are CPU.** MPS exists on the development machine, but Linux containers
   have no MPS, so a locally-MPS-trained model and a container-trained model are different runs.
-  The device label distinguishes them
-  ([ADR 0007](docs/adr/0007-cpu-pinned-in-docker-and-ci-mps-only-locally.md)).
+  The device label distinguishes them.
 
 ---
 
@@ -673,16 +672,14 @@ pipeline, a Docker build, repo-hygiene checks, and `scripts/verify_fresh_clone.s
   seen.** Our score is *comparable* to that leaderboard but is **not** an out-of-time result
   relative to the literature.
 - **`MinT(shrink)` did not run on the full hierarchy.** The full-hierarchy shrinkage estimate is
-  therefore **unmeasured, not shown to be worse**, a different claim
-  ([ADR 0005](docs/adr/0005-mint-shrink-memory-ceiling-and-reduced-hierarchy-fallback.md)). The
-  reduced-hierarchy fallback (levels 1/2/3/9 = 84 series) is configured but was not run.
+  therefore **unmeasured, not shown to be worse**, a different claim. The reduced-hierarchy
+  fallback (levels 1/2/3/9 = 84 series) is configured but was not run.
 - **Reconciliation residuals come from a 28-column window:** the preceding fold's
-  out-of-sample errors
-  ([ADR 0013](docs/adr/0013-reconciliation-residuals-come-from-the-preceding-fold.md)). That is
-  thin for a variance estimate. A next step is to concatenate several preceding folds.
+  out-of-sample errors. That is thin for a variance estimate. A next step is to concatenate
+  several preceding folds.
 - **No hyperparameter search beyond the committed grids** in `cfg/hp_*.json`. A larger budget
   would move the GBM number and would very likely not change the ranking conclusion.
-- **`AutoETS` is not in the table.** Measured at 349 s per 1,000 series, it needs ≈2.9 h for all
+- **`AutoETS` is not in the table.** Measured at 349.0 s per 1,000 series, it needs ≈2.9 h for all
   30,490, or 7× the 25-minute stage budget.
 - **Price rank within department is not implemented.** `features/prices.py` ships price level,
   momentum and weeks-since-change; the within-department rank over a 47.7 M-row daily price
@@ -724,7 +721,7 @@ Background, organization, and implementation"*, **International Journal of Forec
 
 ## Author
 
-**Armando Gonzalez**
+**Armando Gonzalez, AI/ML Engineer, M.S. in Data Science and AI**
 
 <sub>Zero cloud spend. All numbers produced locally on an M-series MacBook Pro (32 GB). The cost
 column exists because it should always exist.</sub>

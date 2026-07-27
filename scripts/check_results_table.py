@@ -72,7 +72,7 @@ FAMILY = {
 
 # Rows that are absent for a MEASURED reason. The reason is the content.
 NOT_RUN: dict[str, str] = {
-    "AutoETS": "not run: measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, "
+    "AutoETS": "not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, "
     "7× the 25-min stage budget",
     "N-HiTS": "not run; see docs/PROGRESS.md; slice 6 not reached",
 }
@@ -283,7 +283,7 @@ def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
         if name in not_recomputable:
             out.append(
                 f"| {name} | **NOT RECOMPUTABLE**: {not_recomputable[name]} "
-                f"| | | | | | {_fmt(r.get('solve_s'), 2)} "
+                f"| | | | | | {_fmt(r.get('solve_s'), 1)} "
                 f"| {_fmt(r.get('peak_rss_gb'), 2)} |"
             )
             continue
@@ -293,7 +293,7 @@ def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
         out.append(
             f"| {name} | {r['scope']}{note} | {coh} | {_fmt(r.get('wrmsse'))} | {d} "
             f"| {_fmt(r.get('lvl1_rmsse'))} | {_fmt(r.get('lvl12_rmsse'))} "
-            f"| {_fmt(r.get('solve_s'), 2)} | {_fmt(r.get('peak_rss_gb'), 2)} |"
+            f"| {_fmt(r.get('solve_s'), 1)} | {_fmt(r.get('peak_rss_gb'), 2)} |"
         )
     return "\n".join(out)
 
@@ -320,7 +320,7 @@ def table_compute(path: Path) -> str:
         cmd = "`make gbm`" if "LightGBM" in model else "`make backtest`"
         out.append(
             f"| fit+predict {model} (mean of {len(rows)} folds) | {cmd} | {wall:.1f} "
-            f"| {rss:.2f} | {rows[0]['device']} | {p50:.4f} | $0.00 |"
+            f"| {rss:.2f} | {rows[0]['device']} | {p50:.1f} | $0.00 |"
         )
     return "\n".join(out)
 
@@ -421,8 +421,8 @@ def _finding_reconciliation(rec_path: Path, metric_rows: list[dict[str, Any]]) -
     )
     return (
         f"- **Forcing coherence buys nothing here, and that is the headline null result.** "
-        f"The best reconciler moves WRMSSE by **{best['delta_vs_base']:+.5f}** "
-        f"(`{best['reconciler']}`) and the worst by **{worst['delta_vs_base']:+.5f}** "
+        f"The best reconciler moves WRMSSE by **{best['delta_vs_base']:+.4f}** "
+        f"(`{best['reconciler']}`) and the worst by **{worst['delta_vs_base']:+.4f}** "
         f"(`{worst['reconciler']}`). `BottomUp` is an *exact* no-op: a global "
         f"bottom-level model aggregated through `S` is already coherent, so there is "
         f"nothing left to reconcile. A further {n_na} reconciler runs are mathematically "

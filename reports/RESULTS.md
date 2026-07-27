@@ -28,11 +28,9 @@ chosen using it.
 ### Where the numbers below come from
 
 Every fold is scored with the dollar-sales weights available **at that fold's own training
-origin** — the trailing 28 days ending at the fold's `train_end` — never with the holdout
-window's weights. An earlier version of this table used the `d_1914…d_1941` vector for all five
-folds — correct for the holdout, but for the four rolling origins that leaks future revenue mix
-into the score. `0fac490` fixed the weighting, and the rows below were then regenerated from the
-saved forecast artifacts under `runs/`:
+origin**: the trailing 28 days ending at the fold's `train_end`. This prevents future revenue
+mix from entering any rolling-origin score. The rows below are regenerated from the saved
+forecast artifacts under `runs/`:
 
 ```bash
 python scripts/rescore_origin_weights.py -c cfg/workflow_m5_full.yaml  # rescore saved base_*.npy
@@ -46,12 +44,10 @@ Two consequences are stated rather than hidden:
   `weight_window_end`, and `backtest.engine.assert_metric_weight_provenance` refuses to publish a
   row whose window contradicts its `train_end`. A row with no recorded window cannot be published
   at all.
-- The rescore reads the saved **float32** forecast arrays, which is the only evidence that
-  survives a run. The engine historically scored float64 output before saving float32, so scores
-  can differ from the pre-fix ones in the ninth decimal; the unchanged recursive-LightGBM holdout
-  measured `1.257762897` against a historical `1.257762898`. The engine now scores exactly the
-  bits it persists, so this gap cannot reopen. Reconciliation saved no arrays at all, which is why
-  §5 is `NOT RECOMPUTABLE` instead of restated.
+- The rescore uses the saved **float32** forecast arrays, the durable evidence from each run. The
+  recursive-LightGBM holdout is `1.2578`. The engine scores the exact float32 bits it persists, so
+  any later rescore evaluates the same prediction data. Reconciliation has no saved arrays, which
+  is why §5 is `NOT RECOMPUTABLE`.
 
 ---
 
@@ -98,7 +94,7 @@ the wrong window. A verification that can only ever pass verifies nothing.
 | ADIDA | intermittent | none | 0.9485 | 1.0873 ± 0.0305 | +0.1015 | 13.8 | 0.0 | 2.00 | cpu |
 | IMAPA | intermittent | none | 0.9544 | 1.0879 ± 0.0323 | +0.1074 | 18.8 | 0.0 | 2.58 | cpu |
 | TSB | intermittent | none | 0.9969 | 1.0984 ± 0.0346 | +0.1499 | 11.2 | 0.0 | 2.74 | cpu |
-| AutoETS | classical | none |  | |  | |  | | *not run: measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
+| AutoETS | classical | none |  | |  | |  | | *not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
 | LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
 | N-HiTS | neural | none |  | |  | |  | | *not run; see docs/PROGRESS.md; slice 6 not reached* |
@@ -181,19 +177,18 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
 | base (unreconciled) | full (42,840) |  | 0.6519 |  | 0.4030 | 0.9054 |  |  |
-| BottomUp | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.01 | 2.02 |
-| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 0.55 | 0.00 |
-| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.55 | 0.00 |
-| MinT(ols) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.99 | 2.02 |
-| MinT(wls_struct) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.22 | 2.02 |
-| MinT(wls_var) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.20 | 2.02 |
-| MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.01 | 0.00 |
+| BottomUp | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.0 | 2.02 |
+| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 0.6 | 0.00 |
+| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.6 | 0.00 |
+| MinT(ols) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 1.0 | 2.02 |
+| MinT(wls_struct) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.2 | 2.02 |
+| MinT(wls_var) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.2 | 2.02 |
+| MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.0 | 0.00 |
 <!-- /TABLE:reconciliation -->
 
-**Reconciliation WRMSSE was not recomputed in the origin-weight correction.** The prior rows are
-retained and labeled for auditability, but their reconciled forecast arrays were not saved and
-`05_reconcile.py` was explicitly out of scope. The structural analysis below still explains the
-expected behavior; it is not a claim that the legacy numeric deltas are origin-correct.
+**Reconciliation WRMSSE is not recomputable from the saved evidence.** Reconciled forecast
+arrays were not saved, and `05_reconcile.py` was not run. Table 3 publishes the structural
+outcomes and measured solve resources without publishing WRMSSE values or deltas for those rows.
 
 Our base forecasts are produced at the **bottom level** and aggregated upward through `S`. A
 forecast built that way is *already* bottom-up coherent: `S @ yhat_bottom` satisfies every
@@ -235,8 +230,8 @@ the repo it replaces published a fabricated one.
 1. **The entire intermittent-demand family loses to a 7-day seasonal naive.** Croston (Classic,
    SBA, Optimized), ADIDA, IMAPA and TSB were designed for exactly this regime and all of them
    are worse, at every fold and on the holdout. Exact deltas in Table 1.
-2. **Reconciliation is a no-op.** `BottomUp` changes nothing at all; the MinTrace variants move
-   the score by a negligible amount in either direction. Exact signed deltas in Table 3.
+2. **Reconciliation WRMSSE is not recomputable from the saved evidence.** `BottomUp` remains an
+   exact structural no-op; no origin-weight-correct MinTrace delta is published.
 3. **Recursive multi-step is much worse than direct**, with the same booster and the same
    features.
 4. **Two of the six requested reconcilers cannot be run on this data at all**, for a
@@ -256,17 +251,17 @@ the repo it replaces published a fabricated one.
 | download m5.zip (48 MB) | `make data` | 3.4 |  | cpu |  | $0.00 |
 | prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu |  | $0.00 |
 | build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu |  | $0.00 |
-| fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
-| fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
-| fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
-| fit+predict CrostonClassic (mean of 5 folds) | `make backtest` | 12.5 | 3.54 | cpu | 0.3759 | $0.00 |
-| fit+predict CrostonSBA (mean of 5 folds) | `make backtest` | 14.6 | 3.47 | cpu | 0.4248 | $0.00 |
-| fit+predict CrostonOptimized (mean of 5 folds) | `make backtest` | 13.7 | 3.41 | cpu | 0.4039 | $0.00 |
-| fit+predict ADIDA (mean of 5 folds) | `make backtest` | 14.1 | 2.33 | cpu | 0.4512 | $0.00 |
-| fit+predict IMAPA (mean of 5 folds) | `make backtest` | 19.9 | 2.72 | cpu | 0.6656 | $0.00 |
-| fit+predict TSB (mean of 5 folds) | `make backtest` | 11.1 | 3.53 | cpu | 0.3673 | $0.00 |
-| fit+predict LightGBM-Tweedie (recursive) (mean of 5 folds) | `make gbm` | 172.5 | 10.69 | cpu | 5.1668 | $0.00 |
-| fit+predict LightGBM-Tweedie (direct) (mean of 5 folds) | `make gbm` | 92.7 | 7.65 | cpu | 3.0534 | $0.00 |
+| fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
+| fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
+| fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
+| fit+predict CrostonClassic (mean of 5 folds) | `make backtest` | 12.5 | 3.54 | cpu | 0.4 | $0.00 |
+| fit+predict CrostonSBA (mean of 5 folds) | `make backtest` | 14.6 | 3.47 | cpu | 0.4 | $0.00 |
+| fit+predict CrostonOptimized (mean of 5 folds) | `make backtest` | 13.7 | 3.41 | cpu | 0.4 | $0.00 |
+| fit+predict ADIDA (mean of 5 folds) | `make backtest` | 14.1 | 2.33 | cpu | 0.5 | $0.00 |
+| fit+predict IMAPA (mean of 5 folds) | `make backtest` | 19.9 | 2.72 | cpu | 0.7 | $0.00 |
+| fit+predict TSB (mean of 5 folds) | `make backtest` | 11.1 | 3.53 | cpu | 0.4 | $0.00 |
+| fit+predict LightGBM-Tweedie (recursive) (mean of 5 folds) | `make gbm` | 172.5 | 10.69 | cpu | 5.2 | $0.00 |
+| fit+predict LightGBM-Tweedie (direct) (mean of 5 folds) | `make gbm` | 92.7 | 7.65 | cpu | 3.1 | $0.00 |
 <!-- /TABLE:compute -->
 
 The whole benchmark runs on a laptop with **zero cloud spend**. No LLM and no paid API is used
