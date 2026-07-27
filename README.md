@@ -69,9 +69,10 @@ nothing left for a reconciler to fix.**
 | N-HiTS | neural | none |  | |  | |  | | *not run; see docs/PROGRESS.md; slice 6 not reached* |
 <!-- /TABLE:headline -->
 
-<img src="reports/figures/fold_spread.png" width="820" alt="Holdout WRMSSE versus 4-fold rolling-origin mean and standard deviation for every model, ordered best to worst.">
+<img src="reports/figures/fold_spread.png" width="820" alt="Log-scale comparison of holdout WRMSSE against the 4-fold rolling-origin mean and standard deviation for every measured model.">
 
-<sub>Seed `1337`. Reproduce with `make all`. Hardware: Apple Silicon, 10 cores (4P+6E), 32 GB
+<sub>The log x-axis separates the measured models while retaining AllZeros as the degenerate
+calibration reference. Seed `1337`. Reproduce with `make all`. Hardware: Apple Silicon, 10 cores (4P+6E), 32 GB
 RAM, macOS 26.5. Every model is CPU; there is no Metal backend for LightGBM on
 macOS arm64. The all-zeros row is the metric's calibration reference. `Peak RSS` is
 process-wide, so it includes the ~5 GB scoring context the engine already holds; it is not the
@@ -551,7 +552,10 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 | MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.0 | 0.00 |
 <!-- /TABLE:reconciliation -->
 
-<img src="reports/figures/reconciliation_delta.png" width="700" alt="Reconciliation WRMSSE is not recomputable because reconciled forecast arrays were not saved and reconciliation was not rerun.">
+<img src="reports/figures/reconciliation_delta.png" width="700" alt="Holdout WRMSSE delta versus the unreconciled direct LightGBM base for four applicable reconciliation methods.">
+
+<sub>For the Table 3 base model on the holdout, all four applicable reconcilers are at or above
+the unreconciled reference, so reconciliation produced no improvement.</sub>
 
 ---
 
