@@ -98,10 +98,10 @@ the wrong window. A verification that can only ever pass verifies nothing.
 | ADIDA | intermittent | none | 0.9485 | 1.0873 ± 0.0305 | +0.1015 | 13.8 | 0.0 | 2.00 | cpu |
 | IMAPA | intermittent | none | 0.9544 | 1.0879 ± 0.0323 | +0.1074 | 18.8 | 0.0 | 2.58 | cpu |
 | TSB | intermittent | none | 0.9969 | 1.0984 ± 0.0346 | +0.1499 | 11.2 | 0.0 | 2.74 | cpu |
-| AutoETS | classical | none |  | |  | |  | | *not run — measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
+| AutoETS | classical | none |  | |  | |  | | *not run: measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
 | LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
-| N-HiTS | neural | none |  | |  | |  | | *not run — see docs/PROGRESS.md; slice 6 not reached* |
+| N-HiTS | neural | none |  | |  | |  | | *not run; see docs/PROGRESS.md; slice 6 not reached* |
 <!-- /TABLE:headline -->
 
 ### Why each model ranked where it did
@@ -180,13 +180,13 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
-| base (unreconciled) | full (42,840) | — | 0.6519 | — | 0.4030 | 0.9054 | — | — |
-| BottomUp | **NOT RECOMPUTABLE** — saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.01 | 2.02 |
+| base (unreconciled) | full (42,840) |  | 0.6519 |  | 0.4030 | 0.9054 |  |  |
+| BottomUp | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.01 | 2.02 |
 | TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 0.55 | 0.00 |
 | MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.55 | 0.00 |
-| MinT(ols) | **NOT RECOMPUTABLE** — saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.99 | 2.02 |
-| MinT(wls_struct) | **NOT RECOMPUTABLE** — saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.22 | 2.02 |
-| MinT(wls_var) | **NOT RECOMPUTABLE** — saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.20 | 2.02 |
+| MinT(ols) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.99 | 2.02 |
+| MinT(wls_struct) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.22 | 2.02 |
+| MinT(wls_var) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.20 | 2.02 |
 | MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.01 | 0.00 |
 <!-- /TABLE:reconciliation -->
 
@@ -253,9 +253,9 @@ the repo it replaces published a fabricated one.
 <!-- TABLE:compute -->
 | Stage | Command | Wall (s) | Peak RSS (GB) | Device | p50 ms/series | USD |
 |---|---|---|---|---|---|---|
-| download m5.zip (48 MB) | `make data` | 3.4 | — | cpu | — | $0.00 |
-| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu | — | $0.00 |
-| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu | — | $0.00 |
+| download m5.zip (48 MB) | `make data` | 3.4 |  | cpu |  | $0.00 |
+| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu |  | $0.00 |
+| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu |  | $0.00 |
 | fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
 | fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
 | fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |

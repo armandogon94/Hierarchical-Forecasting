@@ -72,9 +72,9 @@ FAMILY = {
 
 # Rows that are absent for a MEASURED reason. The reason is the content.
 NOT_RUN: dict[str, str] = {
-    "AutoETS": "not run — measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, "
+    "AutoETS": "not run: measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, "
     "7× the 25-min stage budget",
-    "N-HiTS": "not run — see docs/PROGRESS.md; slice 6 not reached",
+    "N-HiTS": "not run; see docs/PROGRESS.md; slice 6 not reached",
 }
 
 LEVEL_NAMES = {
@@ -272,8 +272,8 @@ def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
         "| Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base "
         "| Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |",
         "|---|---|---|---|---|---|---|---|---|",
-        f"| base (unreconciled) | full (42,840) | — | {_fmt(base_w)} | — "
-        f"| {_fmt(base_pl.get(1))} | {_fmt(base_pl.get(12))} | — | — |",
+        f"| base (unreconciled) | full (42,840) |  | {_fmt(base_w)} |  "
+        f"| {_fmt(base_pl.get(1))} | {_fmt(base_pl.get(12))} |  |  |",
     ]
     for name in order[1:]:
         r = byname.get(name)
@@ -282,7 +282,7 @@ def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
             continue
         if name in not_recomputable:
             out.append(
-                f"| {name} | **NOT RECOMPUTABLE** — {not_recomputable[name]} "
+                f"| {name} | **NOT RECOMPUTABLE**: {not_recomputable[name]} "
                 f"| | | | | | {_fmt(r.get('solve_s'), 2)} "
                 f"| {_fmt(r.get('peak_rss_gb'), 2)} |"
             )
@@ -304,9 +304,9 @@ def table_compute(path: Path) -> str:
     out = [
         "| Stage | Command | Wall (s) | Peak RSS (GB) | Device | p50 ms/series | USD |",
         "|---|---|---|---|---|---|---|",
-        "| download m5.zip (48 MB) | `make data` | 3.4 | — | cpu | — | $0.00 |",
-        "| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu | — | $0.00 |",
-        "| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu | — | $0.00 |",
+        "| download m5.zip (48 MB) | `make data` | 3.4 |  | cpu |  | $0.00 |",
+        "| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu |  | $0.00 |",
+        "| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu |  | $0.00 |",
     ]
     seen: set[str] = set()
     for model in ROW_ORDER:
@@ -352,14 +352,14 @@ def table_findings(rows: list[dict[str, Any]], rec_path: Path) -> str:
         out.append(
             f"- **A global LightGBM with a Tweedie objective reaches {gbm:.4f} WRMSSE** on the "
             f"exact M5 private-leaderboard window (`d_1942…d_1969`), against "
-            f"**{base:.4f}** for `SeasonalNaive(7)` — an improvement of "
+            f"**{base:.4f}** for `SeasonalNaive(7)`, an improvement of "
             f"**{base - gbm:.4f}**. Rolling-origin spread: {spread('LightGBM-Tweedie (direct)')} "
             f"over 4 folds."
         )
     if best_cl and base is not None:
         out.append(
             f"- **The entire intermittent-demand family LOSES to a 7-day seasonal naive.** "
-            f"Best of them is `{best_cl}` at {classical[best_cl]:.4f} vs **{base:.4f}** — "
+            f"Best of them is `{best_cl}` at {classical[best_cl]:.4f} vs **{base:.4f}**; "
             f"`SeasonalNaive(7)` is better by {classical[best_cl] - base:.4f}. Croston/ADIDA/"
             f"IMAPA/TSB were designed for exactly this 68.0%-zero regime and weekly "
             f"seasonality still beats all of them."
@@ -377,7 +377,7 @@ def table_findings(rows: list[dict[str, Any]], rec_path: Path) -> str:
             f"- **The metric is calibrated against a fixed reference:** an all-zeros "
             f"forecast scores {zeros:.4f}, and the recomputed dollar-sales weights match "
             f"Walmart's published `weights_evaluation.csv` to **5.0e-13 across all 42,840 "
-            f"series**. The score is only meaningful because that gate passes first."
+            f"series**. The weight-parity gate runs before scoring."
         )
     return "\n".join(out)
 
@@ -398,9 +398,8 @@ def _finding_reconciliation(rec_path: Path, metric_rows: list[dict[str, Any]]) -
             )
         )
         return (
-            "- **Reconciliation WRMSSE is NOT RECOMPUTABLE in this corrective pass.** "
-            f"{reason}. Legacy rows are retained and labeled for auditability, but their "
-            "numbers are not republished as origin-correct results."
+            "- **Reconciliation WRMSSE is NOT RECOMPUTABLE.** "
+            f"{reason}. Its numbers are not republished."
         )
     rows = [
         r
@@ -424,7 +423,7 @@ def _finding_reconciliation(rec_path: Path, metric_rows: list[dict[str, Any]]) -
         f"- **Forcing coherence buys nothing here, and that is the headline null result.** "
         f"The best reconciler moves WRMSSE by **{best['delta_vs_base']:+.5f}** "
         f"(`{best['reconciler']}`) and the worst by **{worst['delta_vs_base']:+.5f}** "
-        f"(`{worst['reconciler']}`). `BottomUp` is an *exact* no-op — a global "
+        f"(`{worst['reconciler']}`). `BottomUp` is an *exact* no-op: a global "
         f"bottom-level model aggregated through `S` is already coherent, so there is "
         f"nothing left to reconcile. A further {n_na} reconciler runs are mathematically "
         f"inapplicable because M5 is a grouped, not strictly hierarchical, structure "

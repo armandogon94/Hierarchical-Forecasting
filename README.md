@@ -1,4 +1,4 @@
-# Hierarchical Demand Forecasting — coherent forecasts across Walmart's 12-level M5 hierarchy
+# Hierarchical Demand Forecasting: Coherent forecasts across Walmart's 12-level M5 hierarchy
 
 [![CI](https://github.com/armandogonzalez/Hierarchical-Demand-Forecasting/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 [![docs-drift](https://github.com/armandogonzalez/Hierarchical-Demand-Forecasting/actions/workflows/docs-drift.yml/badge.svg)](.github/workflows/docs-drift.yml)
@@ -11,25 +11,25 @@ training anything. It produces a ranked leaderboard of baseline, intermittent-de
 gradient-boosted models scored on the exact M5 private-leaderboard window, with every
 reconciled forecast checked for coherence at runtime.
 
-The tension that motivated it: a demand planner needs forecasts that **add up** — the sum of
-item×store forecasts has to equal the store forecast has to equal the national total — but
-every technique for enforcing that adds-up property also *changes* the numbers.
+The tension that motivated it: a demand planner needs forecasts that **add up**. The sum of
+item×store forecasts has to equal the store forecast, which has to equal the national total, but
+every technique for enforcing that property also *changes* the numbers.
 
-**Do coherent hierarchical forecasts beat independent per-level forecasts on real intermittent retail demand — and does forcing coherence cost accuracy?**
+**Do coherent hierarchical forecasts beat independent per-level forecasts on real intermittent retail demand, and does forcing coherence cost accuracy?**
 
 Method: forecast at the bottom level (30,490 item×store series), aggregate through a sparse
 summing matrix, then apply the reconciler family and score all twelve levels with a
 weight-verified WRMSSE across four rolling origins plus the leaderboard-comparable holdout.
-**The finding: a global LightGBM with a Tweedie objective wins decisively, and reconciliation is
-a measured no-op — a bottom-level model aggregated through `S` is already coherent, so there is
+**The finding: a global LightGBM with a Tweedie objective wins, and reconciliation is
+a measured no-op: a bottom-level model aggregated through `S` is already coherent, so there is
 nothing left for a reconciler to fix.**
 
 | | |
 |---|---|
 | **Focus** | Hierarchical forecast reconciliation · intermittent demand · metric verification |
-| **Data** | M5 / Walmart — 30,490 series × 1,941 days = 59,181,090 observations, 68.0% zero |
+| **Data** | M5 / Walmart: 30,490 series × 1,941 days = 59,181,090 observations, 68.0% zero |
 | **Stack** | DuckDB · Polars · scipy.sparse · LightGBM · statsforecast · hierarchicalforecast |
-| **Output** | `reports/metrics.jsonl` — the single source of every number below |
+| **Output** | `reports/metrics.jsonl`: the single source of every number below |
 
 📄 **[Read the full results & analysis →](reports/RESULTS.md)**
 
@@ -38,18 +38,18 @@ nothing left for a reconciler to fix.**
 ## Key Findings
 
 <!-- TABLE:findings -->
-- **A global LightGBM with a Tweedie objective reaches 0.6519 WRMSSE** on the exact M5 private-leaderboard window (`d_1942…d_1969`), against **0.8470** for `SeasonalNaive(7)` — an improvement of **0.1951**. Rolling-origin spread: 0.6531 ± 0.0694 over 4 folds.
-- **The entire intermittent-demand family LOSES to a 7-day seasonal naive.** Best of them is `ADIDA` at 0.9485 vs **0.8470** — `SeasonalNaive(7)` is better by 0.1015. Croston/ADIDA/IMAPA/TSB were designed for exactly this 68.0%-zero regime and weekly seasonality still beats all of them.
+- **A global LightGBM with a Tweedie objective reaches 0.6519 WRMSSE** on the exact M5 private-leaderboard window (`d_1942…d_1969`), against **0.8470** for `SeasonalNaive(7)`, an improvement of **0.1951**. Rolling-origin spread: 0.6531 ± 0.0694 over 4 folds.
+- **The entire intermittent-demand family LOSES to a 7-day seasonal naive.** Best of them is `ADIDA` at 0.9485 vs **0.8470**; `SeasonalNaive(7)` is better by 0.1015. Croston/ADIDA/IMAPA/TSB were designed for exactly this 68.0%-zero regime and weekly seasonality still beats all of them.
 - **Recursive multi-step is far worse than direct.** Same booster, same features: recursive 1.2578 vs direct 0.6519 (**+0.6059**). Feeding 28 predictions back into a 68%-zero history compounds error rather than propagating signal.
-- **Reconciliation WRMSSE is NOT RECOMPUTABLE in this corrective pass.** saved reconciled forecast unavailable; 05_reconcile.py was not run. Legacy rows are retained and labeled for auditability, but their numbers are not republished as origin-correct results.
-- **The metric is calibrated against a fixed reference:** an all-zeros forecast scores 5.3907, and the recomputed dollar-sales weights match Walmart's published `weights_evaluation.csv` to **5.0e-13 across all 42,840 series**. The score is only meaningful because that gate passes first.
+- **Reconciliation WRMSSE is NOT RECOMPUTABLE.** saved reconciled forecast unavailable; 05_reconcile.py was not run. Its numbers are not republished.
+- **The metric is calibrated against a fixed reference:** an all-zeros forecast scores 5.3907, and the recomputed dollar-sales weights match Walmart's published `weights_evaluation.csv` to **5.0e-13 across all 42,840 series**. The weight-parity gate runs before scoring.
 <!-- /TABLE:findings -->
 
 ---
 
 ## Results
 
-### Table 1 — Headline leaderboard
+### Table 1: Headline leaderboard
 
 <!-- TABLE:headline -->
 | Model | Family | Reconciler | WRMSSE holdout ↓ | WRMSSE 4-fold mean ± std ↓ | Δ vs SeasonalNaive | Fit (s) | Predict (s) | Peak RSS (GB) | Device |
@@ -63,10 +63,10 @@ nothing left for a reconciler to fix.**
 | ADIDA | intermittent | none | 0.9485 | 1.0873 ± 0.0305 | +0.1015 | 13.8 | 0.0 | 2.00 | cpu |
 | IMAPA | intermittent | none | 0.9544 | 1.0879 ± 0.0323 | +0.1074 | 18.8 | 0.0 | 2.58 | cpu |
 | TSB | intermittent | none | 0.9969 | 1.0984 ± 0.0346 | +0.1499 | 11.2 | 0.0 | 2.74 | cpu |
-| AutoETS | classical | none |  | |  | |  | | *not run — measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
+| AutoETS | classical | none |  | |  | |  | | *not run: measured 349 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
 | LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
-| N-HiTS | neural | none |  | |  | |  | | *not run — see docs/PROGRESS.md; slice 6 not reached* |
+| N-HiTS | neural | none |  | |  | |  | | *not run; see docs/PROGRESS.md; slice 6 not reached* |
 <!-- /TABLE:headline -->
 
 <img src="reports/figures/fold_spread.png" width="820" alt="Holdout WRMSSE versus 4-fold rolling-origin mean and standard deviation for every model, ordered best to worst.">
@@ -74,15 +74,15 @@ nothing left for a reconciler to fix.**
 <sub>Seed `1337`. Reproduce with `make all`. Hardware: Apple Silicon, 10 cores (4P+6E), 32 GB
 RAM, macOS 26.5. Every model is CPU (ADR 0007); there is no Metal backend for LightGBM on
 macOS arm64. The all-zeros row is the metric's calibration reference. `Peak RSS` is
-process-wide, so it includes the ~5 GB scoring context the engine already holds — it is not the
-model's own footprint. **For external context only — the M5 Accuracy competition winner scored
-≈0.520 WRMSSE on this identical window. `WARNING: unverified` — see
+process-wide, so it includes the ~5 GB scoring context the engine already holds; it is not the
+model's own footprint. **For external context only: the M5 Accuracy competition winner scored
+≈0.520 WRMSSE on this identical window. `WARNING: unverified`; see
 <https://www.kaggle.com/competitions/m5-forecasting-accuracy/leaderboard>. That number was not
 produced by this repository.**</sub>
 
 <img src="reports/figures/results_by_level.png" width="820" alt="Per-level weighted RMSSE across all twelve M5 aggregation levels, one line per model.">
 
-<sub>Aggregate levels are easier than the bottom level for every model — noise averages out.
+<sub>Aggregate levels are easier than the bottom level for every model; noise averages out.
 That is exactly why WRMSSE takes the **unweighted mean over levels**: it stops a model from
 buying a good headline with level-1 accuracy alone.</sub>
 
@@ -125,8 +125,8 @@ flowchart LR
 ```
 
 The key design decision is the **red node**: the holdout actuals for `d_1942…d_1969` live in a
-physically separate Parquet file that only the evaluator opens, so a feature builder *cannot*
-read them — rather than merely being trusted not to. The second is that
+physically separate Parquet file that only the evaluator opens. This prevents a feature builder
+from reading them. The second is that
 `reports/metrics.jsonl` is the only input to every published table, so a hand-typed digit
 cannot survive `make report`.
 
@@ -178,13 +178,13 @@ flowchart TB
 
 **42,840 series across 12 levels.** Look closely at the edges: `L10 Item` aggregates one item
 across *all ten stores*, cutting straight across `L3 Store`, and `L6 State×Category` is not
-nested under `L3 Store`. This is a **grouped** hierarchy, not a tree — no bottom series has a
+nested under `L3 Store`. This is a **grouped** hierarchy, not a tree: no bottom series has a
 unique parent. That single structural fact is why top-down and middle-out reconciliation are
 mathematically inapplicable here
-([ADR 0014](docs/adr/0014-m5-is-a-grouped-not-hierarchical-structure.md)), and why every strong
-M5 solution forecasts at the bottom and aggregates upward.
+([ADR 0014](docs/adr/0014-m5-is-a-grouped-not-hierarchical-structure.md)). This project forecasts
+at the bottom and aggregates upward.
 
-### Table 2 — Per-level WRMSSE decomposition
+### Table 2: Per-level WRMSSE decomposition
 
 <!-- TABLE:per_level -->
 | Level | Grouping | # series | SeasonalNaive(7) | best classical (ADIDA) | LightGBM-Tweedie | + MinT(ols) (NOT RECOMPUTABLE) |
@@ -249,7 +249,7 @@ Hierarchical-Demand-Forecasting/
 │   └── synthetic/  (7 files)
 ├── datasets/                                       # raw file -> model input. No model logic, no metrics.
 │   ├── __init__.py
-│   ├── folds.py                                    # index math ONLY -- that is why it cannot leak
+│   ├── folds.py                                    # index math ONLY; no data access
 │   ├── panel.py                                    # unique_id = item_id||'_'||store_id lives HERE
 │   └── prepare.py
 ├── docs/                                           # architecture, ADRs, diagrams, PROGRESS
@@ -266,7 +266,7 @@ Hierarchical-Demand-Forecasting/
 │   ├── calendar.py
 │   ├── lags.py
 │   └── prices.py
-├── hierarchy/                                      # the 12-level structure. The intellectual core.
+├── hierarchy/                                      # the 12-level structure
 │   ├── __init__.py
 │   ├── aggregate.py
 │   ├── build.py
@@ -275,7 +275,7 @@ Hierarchical-Demand-Forecasting/
 │   └── weights.py                                  # official weights recomputed + VERIFIED to 5.0e-13
 ├── metrics/                                        # stateful accumulators. Never reads a file.
 │   ├── __init__.py
-│   ├── scaling.py                                  # RMSSE denominator -- TRAIN-ONLY, from first non-zero sale
+│   ├── scaling.py                                  # RMSSE denominator: TRAIN-ONLY, from first non-zero sale
 │   └── wrmsse.py                                   # per-series -> per-level weighted -> UNWEIGHTED mean of 12
 ├── models/                                         # BASE forecasters only. No reconciliation, no metrics, no CV.
 │   ├── __init__.py
@@ -285,7 +285,7 @@ Hierarchical-Demand-Forecasting/
 │   └── registry.py
 ├── reconciliation/                                 # coherence layer, same Protocol shape as a model
 │   ├── __init__.py
-│   ├── bottom_up.py                                # own ~30-line impl = the PARITY ORACLE
+│   ├── bottom_up.py                                # own ~30-line implementation used for parity checks
 │   ├── coherence.py                                # asserts ||S y_b - y_a||inf at RUNTIME
 │   ├── methods.py
 │   └── run.py
@@ -365,7 +365,7 @@ Hierarchical-Demand-Forecasting/
 ```bash
 # 1. Environment. Exact resolution from the committed lockfile.
 uv sync --locked
-brew install libomp          # macOS only — the lightgbm arm64 wheel needs it (ADR 0008)
+brew install libomp          # macOS only: the lightgbm arm64 wheel needs it (ADR 0008)
 
 # 2. Run the whole pipeline on the committed synthetic fixture.
 #    No network, credentials, Kaggle account, or M5 data.
@@ -386,27 +386,27 @@ For local M5-shaped fixture work, run `make data && make sample && make all-samp
 
 ## Pipeline
 
-### `00_prepare_data.py` — CSV → columnar Parquet
+### `00_prepare_data.py`: CSV → columnar Parquet
 
 Unpivots the 30,490 × 1,941 wide sales matrix in DuckDB, which spills to disk past its
 `memory_limit` instead of OOMing. Polars is eager by default and would OOM where DuckDB spills.
 
 #### Output
-`data/interim/sales_long.parquet` — `unique_id` (dict), `d` (int16), `y` (int16), **59,181,090
+`data/interim/sales_long.parquet`: `unique_id` (dict), `d` (int16), `y` (int16), **59,181,090
 rows**; plus `items.parquet` (30,490), `calendar.parquet` (1,969), `prices_daily.parquet`
-(47,735,397) and `holdout_long.parquet` (853,720 — a separate file on purpose).
+(47,735,397) and `holdout_long.parquet` (853,720, a separate file on purpose).
 
 #### Usage
 ```bash
 uv run python 00_prepare_data.py -c cfg/workflow_m5_full.yaml
 ```
 
-### `01_build_hierarchy.py` — the summing matrix, the weights, and the parity gate
+### `01_build_hierarchy.py`: The summing matrix, the weights, and the parity gate
 
 **Nothing downstream is meaningful until this prints `WEIGHT PARITY: PASS`.** Builds `S` as a
 sparse 42,840 × 30,490 CSR with exactly 365,880 non-zeros, recomputes all 42,840 official
 dollar-sales weights from `sales × sell_price` over `d_1914…d_1941`, and joins them against
-Walmart's `weights_evaluation.csv` on `(Level_id, Agg_Level_1, Agg_Level_2)` — never
+Walmart's `weights_evaluation.csv` on `(Level_id, Agg_Level_1, Agg_Level_2)`, never
 positionally.
 
 #### Output
@@ -418,7 +418,7 @@ with per-level weight sums on stdout.
 uv run python 01_build_hierarchy.py -c cfg/workflow_m5_full.yaml --verify-aggregation
 ```
 
-### `02_backtest_baselines.py` — rolling-origin backtest
+### `02_backtest_baselines.py`: Rolling-origin backtest
 
 Four rolling origins at `d_1829 / 1857 / 1885 / 1913` plus the holdout. Restartable per fold.
 
@@ -433,10 +433,10 @@ uv run python 02_backtest_baselines.py -c cfg/workflow_m5_full.yaml \
   -m CrostonClassic,CrostonSBA,CrostonOptimized,ADIDA,IMAPA,TSB -p cfg/hp_classical.json
 ```
 
-### `03_train_gbm.py` — global LightGBM, Tweedie objective
+### `03_train_gbm.py`: Global LightGBM, Tweedie objective
 
 One model over all 30,490 series on a 6,829,760 × 30 float32 design matrix, in both direct and
-recursive multi-step variants. **Must run in its own process** — torch and LightGBM in one
+recursive multi-step variants. **Must run in its own process** because torch and LightGBM in one
 interpreter is a measured SIGSEGV
 ([ADR 0012](docs/adr/0012-torch-and-lightgbm-must-not-share-a-process.md)).
 
@@ -448,10 +448,10 @@ Two extra model rows per fold, plus `reports/figures/gbm_vs_baseline_by_level.pn
 uv run python 03_train_gbm.py -c cfg/workflow_m5_full.yaml -p cfg/hp_lightgbm.json
 ```
 
-### `05_reconcile.py` — coherence across all 12 levels
+### `05_reconcile.py`: Coherence across all 12 levels
 
 #### Output
-`reports/reconciliation.jsonl` — one row per (model, reconciler, fold) with the measured
+`reports/reconciliation.jsonl`: one row per (model, reconciler, fold) with the measured
 coherence residual, solve time, peak RSS and signed Δ WRMSSE.
 
 #### Usage
@@ -480,26 +480,26 @@ flowchart TD
     classDef ok fill:#14532d,color:#fff
 ```
 
-The **red node is the bug everyone ships.** 13,435 of 30,490 series (44.1%) sold nothing in
+The **red node handles the launch-window denominator.** 13,435 of 30,490 series (44.1%) sold nothing in
 their first 365 days, so a denominator computed over the whole history averages in hundreds of
 zero differences. `tests/metrics/test_scaling.py` builds a synthetic series with 365 leading
-zeros and asserts both that the mask gives `29/3` **and** that omitting it gives `30/368` — a
-**10.89× inflation** of that series' RMSSE. A mask that does not change the answer is
-decoration, so the test proves it is load-bearing.
+zeros and asserts both that the mask gives `29/3` **and** that omitting it gives `30/368`, a
+**10.89× inflation** of that series' RMSSE. The test verifies both the masked value and the
+result when the mask is removed.
 
-The **green node is the claim this repo rests on:** the recomputed weights agree with Walmart's
+The **green node shows the weight-parity result:** the recomputed weights agree with Walmart's
 published file to `max |Δ| = 5.0e-13` across all 42,840 rows, and each level sums to
 `1.000000000`. That per-level sum is *what makes* WRMSSE the unweighted mean of twelve scores
 rather than something that merely resembles it.
 
 Two negative controls guard the gate: `weights_validation.csv` **fails** parity, and so does
-the `d_1886…d_1913` window (3,748,180.05 dollars instead of 3,900,976.02). A parity test that
-can only pass proves nothing.
+the `d_1886…d_1913` window (3,748,180.05 dollars instead of 3,900,976.02). These controls verify
+that the gate rejects the wrong file and window.
 
-**Leakage tripwire.** If the holdout WRMSSE lands materially below ≈0.52, the default
-assumption is a bug, not a triumph — features reading past the cutoff, the wrong weights file,
-or scoring against the training tail. `SUSPICIOUS_WRMSSE_BELOW: 0.52` in
-`cfg/workflow_m5_full.yaml` exists to make that loud.
+**Leakage tripwire.** If the holdout WRMSSE lands materially below ≈0.52, the tripwire flags
+possible leakage from features reading past the cutoff, the wrong weights file, or scoring
+against the training tail. `SUSPICIOUS_WRMSSE_BELOW: 0.52` in
+`cfg/workflow_m5_full.yaml` raises the warning.
 
 ---
 
@@ -529,24 +529,24 @@ flowchart LR
 Every method is the same algebra with a different `W`; the three red nodes are the ones that do
 not survive contact with this dataset. `TopDown` and `MiddleOut` are refused outright because
 M5 is grouped rather than hierarchical, and `MinT(shrink)` needs a dense 42,840² float64
-covariance — **14.7 GB before factorisation**, against a 20 GB ceiling, estimated from a
+covariance, requiring **14.7 GB before factorisation** against a 20 GB ceiling, estimated from a
 28-column residual sample. The coherence assertion runs in production code for every
 combination, not only in tests.
 
-### Table 3 — Reconciliation effect
+### Table 3: Reconciliation effect
 
 <!-- TABLE:reconciliation -->
 Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
-| base (unreconciled) | full (42,840) | — | 0.6519 | — | 0.4030 | 0.9054 | — | — |
-| BottomUp | **NOT RECOMPUTABLE** — saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.01 | 2.02 |
+| base (unreconciled) | full (42,840) |  | 0.6519 |  | 0.4030 | 0.9054 |  |  |
+| BottomUp | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.01 | 2.02 |
 | TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 0.55 | 0.00 |
 | MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.55 | 0.00 |
-| MinT(ols) | **NOT RECOMPUTABLE** — saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.99 | 2.02 |
-| MinT(wls_struct) | **NOT RECOMPUTABLE** — saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.22 | 2.02 |
-| MinT(wls_var) | **NOT RECOMPUTABLE** — saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.20 | 2.02 |
+| MinT(ols) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.99 | 2.02 |
+| MinT(wls_struct) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 0.22 | 2.02 |
+| MinT(wls_var) | **NOT RECOMPUTABLE**: saved reconciled forecast unavailable; 05_reconcile.py was not run | | | | | | 258.20 | 2.02 |
 | MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.01 | 0.00 |
 <!-- /TABLE:reconciliation -->
 
@@ -556,7 +556,7 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 
 ## Configuration
 
-Zero hyperparameters live in Python — `make verify` greps for them.
+Zero hyperparameters live in Python; `make verify` greps for them.
 
 | File | Owns | Rate of change |
 |---|---|---|
@@ -567,7 +567,7 @@ Zero hyperparameters live in Python — `make verify` greps for them.
 | `cfg/hp_lightgbm.json` | LightGBM grid (dict-of-lists, cross-producted at runtime) | per tuning run |
 | `cfg/hp_classical.json` | TSB smoothing parameters | rarely |
 | `cfg/hp_nhits.json` | N-HiTS grid | per tuning run |
-| `cfg/schema.py` | Pydantic validation — a typo fails at **load**, not hour 2 | with the schema |
+| `cfg/schema.py` | Pydantic validation: a typo fails at **load**, not hour 2 | with the schema |
 
 <details>
 <summary>Example: the hierarchy is data, including the gotcha</summary>
@@ -575,11 +575,11 @@ Zero hyperparameters live in Python — `make verify` greps for them.
 ```yaml
   - level: 11
     name: State x Item
-    keys: [state_id, item_id]     # state FIRST -- matches the official file
+    keys: [state_id, item_id]     # state FIRST: matches the official file
     n_series: 9147
 ```
 
-Level 11 is keyed `(state_id, item_id)` in `weights_evaluation.csv` — state first, the reverse
+Level 11 is keyed `(state_id, item_id)` in `weights_evaluation.csv`: state first, the reverse
 of what "Item × State" suggests. The wrong order misaligns 9,147 series while still producing a
 plausible-looking score. Declaring it as data means it cannot be re-litigated in code, and
 `tests/test_config.py` pins it.
@@ -589,14 +589,14 @@ plausible-looking score. Declaring it as data means it cannot be re-litigated in
 
 ## Compute & cost
 
-### Table 4 — Compute, memory and cost
+### Table 4: Compute, memory and cost
 
 <!-- TABLE:compute -->
 | Stage | Command | Wall (s) | Peak RSS (GB) | Device | p50 ms/series | USD |
 |---|---|---|---|---|---|---|
-| download m5.zip (48 MB) | `make data` | 3.4 | — | cpu | — | $0.00 |
-| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu | — | $0.00 |
-| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu | — | $0.00 |
+| download m5.zip (48 MB) | `make data` | 3.4 |  | cpu |  | $0.00 |
+| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu |  | $0.00 |
+| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu |  | $0.00 |
 | fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
 | fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
 | fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0000 | $0.00 |
@@ -610,8 +610,7 @@ plausible-looking score. Declaring it as data means it cannot be re-litigated in
 | fit+predict LightGBM-Tweedie (direct) (mean of 5 folds) | `make gbm` | 92.7 | 7.65 | cpu | 3.0534 | $0.00 |
 <!-- /TABLE:compute -->
 
-No LLM and no paid API is used anywhere in this project, so the USD column reads `$0.00` in
-every row — by construction, not by discount.
+No paid API is used anywhere in this project, so the USD column reads `$0.00` in every row.
 
 ---
 
@@ -625,12 +624,12 @@ every row — by construction, not by discount.
   library versions, platform, CPU count, RAM, accelerator.
 - **Byte-identical re-runs.** Two cold `make backtest` runs at seed 1337 on the same commit
   produce byte-identical `reports/metrics.jsonl` (verified with `diff -q`). Wall-clock
-  measurements live in a *separate* `reports/compute.jsonl` precisely because a timing cannot be
-  byte-reproducible — pretending otherwise would make the guarantee a lie
+  measurements live in a *separate* `reports/compute.jsonl` because a timing cannot be
+  byte-reproducible
   ([ADR 0009](docs/adr/0009-results-tables-are-generated-not-typed.md)).
 - **The published numbers are CPU.** MPS exists on the development machine, but Linux containers
   have no MPS, so a locally-MPS-trained model and a container-trained model are different runs.
-  Shipping both without saying which is which would defeat the point
+  The device label distinguishes them
   ([ADR 0007](docs/adr/0007-cpu-pinned-in-docker-and-ci-mps-only-locally.md)).
 
 ---
@@ -645,14 +644,14 @@ uv run make verify        # lint + mypy --strict + tests + the anti-fabrication 
 
 `mypy --strict` is green on `hierarchy/`, `metrics/`, `reconciliation/` and
 `models/protocols.py`. `ruff` runs with `F401` and `ERA001` enabled and passes with zero
-undocumented suppressions. Tests mirror the source tree; the ones that matter:
+undocumented suppressions. Tests mirror the source tree. Selected tests:
 
 | Test | Asserts |
 |---|---|
 | `hierarchy/test_weights.py` | all 42,840 weights match the official file, `max abs diff < 1e-6`; **plus negative controls** that the wrong file and the wrong window both fail |
 | `hierarchy/test_summing_matrix.py` | `S` is sparse, `nnz == 365,880`, data < 10 MB, and `validate_s` **rejects** a densified matrix |
 | `hierarchy/test_aggregate.py` | aggregation is exact **integer** equality, and refuses float input outright |
-| `metrics/test_scaling.py` | the launch mask — **and** that removing it changes the answer 10.89× |
+| `metrics/test_scaling.py` | the launch mask, **including** that removing it changes the answer 10.89× |
 | `metrics/test_wrmsse.py` | a 3-series hierarchy whose WRMSSE is worked out by hand in the docstring |
 | `features/test_leakage.py` | spike every post-cutoff day to 10⁶ at all 5 cutoffs → every feature column bit-identical; **plus a control proving the detector bites** |
 | `models/test_protocol_conformance.py` | every registered model satisfies the Protocol; an unknown name raises `KeyError` listing what exists |
@@ -669,29 +668,26 @@ pipeline, a Docker build, repo-hygiene checks, and `scripts/verify_fresh_clone.s
   validation. Nothing here shows the ranking transfers.
 - **Point forecasts only.** No prediction intervals, so **no service-level or safety-stock claim
   can be made from these numbers.** Weighted scaled pinball loss over the nine M5 quantiles is
-  the obvious next step.
+  the next step.
 - **The holdout is the M5 private-leaderboard window, which the community has collectively
   seen.** Our score is *comparable* to that leaderboard but is **not** an out-of-time result
   relative to the literature.
 - **`MinT(shrink)` did not run on the full hierarchy.** The full-hierarchy shrinkage estimate is
-  therefore **unmeasured, not shown to be worse** — a different claim
+  therefore **unmeasured, not shown to be worse**, a different claim
   ([ADR 0005](docs/adr/0005-mint-shrink-memory-ceiling-and-reduced-hierarchy-fallback.md)). The
   reduced-hierarchy fallback (levels 1/2/3/9 = 84 series) is configured but was not run.
-- **Reconciliation residuals come from a 28-column window** — the preceding fold's
+- **Reconciliation residuals come from a 28-column window:** the preceding fold's
   out-of-sample errors
   ([ADR 0013](docs/adr/0013-reconciliation-residuals-come-from-the-preceding-fold.md)). That is
-  thin for a variance estimate. Widening it by concatenating several preceding folds is the
-  obvious improvement.
+  thin for a variance estimate. A next step is to concatenate several preceding folds.
 - **No hyperparameter search beyond the committed grids** in `cfg/hp_*.json`. A larger budget
   would move the GBM number and would very likely not change the ranking conclusion.
 - **`AutoETS` is not in the table.** Measured at 349 s per 1,000 series, it needs ≈2.9 h for all
-  30,490 — 7× the 25-minute stage budget. Published as a measured wall rather than dropped
-  silently.
+  30,490, or 7× the 25-minute stage budget.
 - **Price rank within department is not implemented.** `features/prices.py` ships price level,
   momentum and weeks-since-change; the within-department rank over a 47.7 M-row daily price
-  table costs more than the feature is worth at this budget. Said out loud rather than
-  documented as four features and shipped as three.
-- **No neural row.** Slice 6 (N-HiTS plus an honest MPS-vs-CPU benchmark) was not reached — see
+  table costs more than the feature is worth at this budget.
+- **No neural row.** Slice 6 (N-HiTS plus an MPS-vs-CPU benchmark) was not reached; see
   [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ---
@@ -699,11 +695,11 @@ pipeline, a Docker build, repo-hygiene checks, and `scripts/verify_fresh_clone.s
 ## Data
 
 M5 / Walmart daily unit sales, 2011-01-29 → 2016-06-19, obtained from the **ungated** Nixtla
-GitHub mirror — no Kaggle account, no DUA, no API key. Archive SHA-256
+GitHub mirror; no Kaggle account, no DUA, no API key. Archive SHA-256
 `cc704ba15d6802f8262e6ec7d4c6041e4ad6366a94365e8c84f721e450eed774`, asserted on every download.
 
 ⚠️ **The M5 data is © Walmart and is NOT redistributable.** The extracted CSVs and the derived
-full Parquet panel are both gitignored — a derived work of non-redistributable data is still
+full Parquet panel are both gitignored; a derived work of non-redistributable data is still
 non-redistributable. The M5-derived `data/sample/` fixture is also local-only and ignored; rebuild
 it with `make data && make sample`.
 
@@ -721,7 +717,7 @@ Background, organization, and implementation"*, **International Journal of Forec
 
 ## License
 
-[MIT](LICENSE) — **code only.** The grant does not extend to the M5 dataset, which remains
+[MIT](LICENSE): **code only.** The grant does not extend to the M5 dataset, which remains
 © Walmart under the M5 competition terms.
 
 ---
