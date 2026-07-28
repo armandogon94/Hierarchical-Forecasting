@@ -21,9 +21,14 @@ RUN uv sync --locked --no-install-project
 
 FROM python:3.12-slim AS runtime
 
+# PY overrides the Makefile's `PY ?= uv run python`. The runtime stage deliberately
+# carries the resolved .venv and NOT the uv binary, so `uv run` would fail here with
+# "command not found"; /app/.venv/bin/python is the same interpreter uv would have
+# picked, minus a resolver that has no lockfile work left to do.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH" \
+    PY=python \
     FORECAST_ACCELERATOR=cpu \
     OMP_NUM_THREADS=4
 
@@ -38,6 +43,12 @@ WORKDIR /app
 
 COPY --from=builder --chown=forecast:forecast /app/.venv /app/.venv
 COPY --chown=forecast:forecast . /app
+
+# runs/ is .dockerignored on purpose (per-execution output, never baked into an image),
+# so the pipeline creates it at runtime. WORKDIR made /app itself root-owned and --chown
+# only touches what COPY creates, so hand the directory to the runtime user before
+# dropping privileges. Without this, `make all-synthetic` dies on mkdir('runs').
+RUN chown forecast:forecast /app
 
 USER forecast
 
