@@ -169,7 +169,7 @@ def _mean_std(folds: dict[str, float]) -> tuple[float | None, float | None]:
 
 
 def table_headline(rows: list[dict[str, Any]], comp: dict[tuple[str, str], dict]) -> str:
-    """Table 1 — the leaderboard."""
+    """Table 1: the leaderboard."""
     h = headline(rows)
     base = h.get(BASELINE, {}).get("holdout")
     out = [
@@ -202,7 +202,7 @@ def table_headline(rows: list[dict[str, Any]], comp: dict[tuple[str, str], dict]
 
 
 def table_per_level(rows: list[dict[str, Any]]) -> str:
-    """Table 2 — the 12-row per-level decomposition on the holdout."""
+    """Table 2: the 12-row per-level decomposition on the holdout."""
     counts = {
         1: 1,
         2: 3,
@@ -242,7 +242,7 @@ def table_per_level(rows: list[dict[str, Any]]) -> str:
 
 
 def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
-    """Table 3 — the reconciliation effect on the holdout, best base model."""
+    """Table 3: the reconciliation effect on the holdout, best base model."""
     rec = [r for r in read_jsonl(path) if r.get("dataset") == REQUIRED_DATASET]
     model = RECONCILIATION_MODEL
     if not any(r["model"] == model for r in rec):
@@ -302,7 +302,7 @@ def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
 
 
 def table_compute(path: Path) -> str:
-    """Table 4 — compute, memory and cost. USD is $0.00 in every row, by construction."""
+    """Table 4: compute, memory and cost. USD is $0.00 in every row, by construction."""
     comp = read_jsonl(path)
     out = [
         "| Stage | Command | Wall (s) | Peak RSS (GB) | Device | p50 ms/series | USD |",

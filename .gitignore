@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Agent runtime — NEVER commit. A file called CLAUDE.md or .claude/ in a public
+# Agent runtime: NEVER commit. A file called CLAUDE.md or .claude/ in a public
 # repo is the exact tell this portfolio work removes.
 # ─────────────────────────────────────────────────────────────────────────────
 .claude/
@@ -11,7 +11,7 @@ LOOP_*
 *.handoff.md
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Data — M5 is (c) Walmart and NOT redistributable. The M5-derived fixture is
+# Data: M5 is (c) Walmart and NOT redistributable. The M5-derived fixture is
 # local-only under data/sample/; rebuild it with `make data && make sample`.
 # The committed data exception is the freely redistributable synthetic fixture.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -30,7 +30,7 @@ data/processed/
 *.csv.gz
 *.tsv
 
-# Columnar / array artifacts — the derived full panel is as non-redistributable
+# Columnar / array artifacts: the derived full panel is as non-redistributable
 # as the CSVs it came from.
 *.parquet
 *.npz
@@ -108,7 +108,7 @@ share/python-wheels/
 *.egg
 MANIFEST
 
-# Virtual environments — NEVER commit. `uv sync` recreates .venv from uv.lock.
+# Virtual environments: NEVER commit. `uv sync` recreates .venv from uv.lock.
 .venv/
 venv/
 env/
@@ -136,7 +136,7 @@ nosetests.xml
 *-checkpoint.ipynb
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Secrets / local config — this project needs no credential. If one appears,
+# Secrets / local config: this project needs no credential. If one appears,
 # it is a bug, and it must not be committed either way.
 # ─────────────────────────────────────────────────────────────────────────────
 .env
@@ -170,6 +170,6 @@ Thumbs.db
 #   uv run python scripts/fetch_sample.py
 data/sample/*.parquet
 data/raw/
-# VPS topology + port inventory — local only, never published (discloses private project names)
+# VPS topology + port inventory: local only, never published (discloses private project names)
 PORT-MAP.md
 PORTS.md

@@ -6,7 +6,7 @@ cannot drift. The tree lives between ``<!-- TABLE:tree -->`` markers and
 ``--check`` exits non-zero when the committed tree no longer matches reality.
 
 Annotations are a hand-maintained mapping from path to comment, which is the only part a
-human is allowed to write — the *structure* comes from `git ls-files`.
+human is allowed to write; the *structure* comes from `git ls-files`.
 """
 
 from __future__ import annotations

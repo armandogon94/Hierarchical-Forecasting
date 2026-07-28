@@ -2,12 +2,12 @@
 """Regenerate every committed figure from ``reports/metrics.jsonl``.
 
 Appendix A2: this is a Template A repo with no UI, so the visual proof is FIGURES, not
-browser screenshots — but the same rule applies. Every image in the README is produced by
+browser screenshots, but the same rule applies. Every image in the README is produced by
 this script from the metrics file, so it is **regenerable, not a hand-captured one-off**.
 Wired to ``make figures``.
 
 Figures rendered from either fixture dataset are captioned
-``fixture data — illustrative only, not a result`` directly on the axes, so a screenshot
+``fixture data: illustrative only, not a result`` directly on the axes, so a screenshot
 of a screenshot still carries the warning.
 """
 
@@ -73,7 +73,7 @@ def _sample_warning(ax: Any, is_fixture: bool) -> None:
         ax.text(
             0.5,
             0.5,
-            "fixture data — illustrative only, not a result",
+            "fixture data: illustrative only, not a result",
             transform=ax.transAxes,
             ha="center",
             va="center",
@@ -110,7 +110,7 @@ def fig_results_by_level(rows: list[dict], is_sample: bool, models: list[str]) -
     ax.set_xticks(list(x))
     ax.set_xticklabels(LEVEL_LABELS, rotation=45, ha="right", fontsize=7.5)
     ax.set_ylabel("weighted RMSSE (lower is better)")
-    ax.set_title("Per-level weighted RMSSE on the holdout — all 12 M5 levels", loc="left")
+    ax.set_title("Per-level weighted RMSSE on the holdout, all 12 M5 levels", loc="left")
     ax.legend(frameon=False, fontsize=7.5, ncols=2)
     _sample_warning(ax, is_sample)
     fig.tight_layout()
@@ -285,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
 
     rows = read_jsonl(metrics)
     if not rows:
-        print(f"FAIL: {metrics} is empty — run a backtest first.", file=sys.stderr)
+        print(f"FAIL: {metrics} is empty. Run a backtest first.", file=sys.stderr)
         return 1
 
     OUT.mkdir(parents=True, exist_ok=True)
@@ -314,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     for p in made:
         print(f"      {p}  {p.stat().st_size:,} B")
     if not delta:
-        print(f"    SKIPPED reconciliation_delta.png — no scored rows in {rec_path}")
+        print(f"    SKIPPED reconciliation_delta.png: no scored rows in {rec_path}")
     return 0
 
 

@@ -22,13 +22,13 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-NOTE — THIS LICENCE COVERS THE CODE ONLY. IT DOES NOT COVER THE DATASET.
+NOTE: THIS LICENCE COVERS THE CODE ONLY. IT DOES NOT COVER THE DATASET.
 
 The MIT grant above applies exclusively to the source code, configuration,
 documentation, and figures authored in this repository. It does NOT extend to
 the M5 / Walmart dataset that this code downloads and analyses.
 
-  Dataset:  M5 Forecasting — Accuracy (Walmart daily unit sales, 2011-2016)
+  Dataset:  M5 Forecasting Accuracy (Walmart daily unit sales, 2011-2016)
   Rights:   (c) Walmart. Released for the M5 competition organised by
             Makridakis, Spiliotis & Assimakopoulos.
   Obtained: via the ungated Nixtla mirror
@@ -41,7 +41,7 @@ the M5 / Walmart dataset that this code downloads and analyses.
 Consequences, which this repository enforces mechanically:
 
   - No raw M5 CSV is committed to this repository.
-  - No derived full-panel Parquet is committed either — a derived work of
+  - No derived full-panel Parquet is committed either: a derived work of
     non-redistributable data is still non-redistributable.
   - Every M5-derived file, including `data/sample/`, is gitignored. The local
     sample can be rebuilt with `make data && make sample`.
