@@ -77,8 +77,7 @@ RAM, macOS 26.5. Every model is CPU; there is no Metal backend for LightGBM on
 macOS arm64. The all-zeros row is the metric's calibration reference. `Peak RSS` is
 process-wide, so it includes the ~5 GB scoring context the engine already holds; it is not the
 model's own footprint. **For external context only: the M5 Accuracy competition winner scored
-≈0.520 WRMSSE on this identical window. `WARNING: unverified`; see
-<https://www.kaggle.com/competitions/m5-forecasting-accuracy/leaderboard>. That number was not
+≈0.520 WRMSSE on this identical window. `WARNING: unverified`; source: <https://www.kaggle.com/competitions/m5-forecasting-accuracy/leaderboard>. That number was not
 produced by this repository.**</sub>
 
 <img src="reports/figures/results_by_level.png" width="820" alt="Per-level weighted RMSSE across all twelve M5 aggregation levels, one line per model.">
@@ -302,6 +301,7 @@ Hierarchical-Demand-Forecasting/
 ├── scripts/                                        # download, local sample, synthetic fixture, tables, figures, verifier
 │   ├── __init__.py
 │   ├── capture_screenshots.py
+│   ├── check_diagram_text.py
 │   ├── check_results_table.py
 │   ├── check_tree.py
 │   ├── download_data.py
@@ -337,11 +337,17 @@ Hierarchical-Demand-Forecasting/
 │   ├── models/
 │   │   ├── __init__.py
 │   │   └── test_protocol_conformance.py
+│   ├── pipeline/
+│   │   ├── __init__.py
+│   │   └── test_prepare.py
 │   ├── reconciliation/
 │   │   ├── __init__.py
+│   │   ├── test_methods.py
+│   │   ├── test_run_behavior.py
 │   │   └── test_weight_provenance.py
 │   ├── scripts/
 │   │   ├── __init__.py
+│   │   ├── test_capture_screenshots.py
 │   │   ├── test_check_results_table.py
 │   │   ├── test_make_synthetic_retail.py
 │   │   ├── test_publish_metrics.py
