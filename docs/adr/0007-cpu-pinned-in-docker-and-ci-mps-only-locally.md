@@ -28,7 +28,7 @@ launch-overhead-bound, so a *slower* MPS result is the likely outcome.
 ## Consequences
 
 - Any reviewer can reproduce the headline numbers on Linux with no Apple hardware.
-- `torch.nn.MultiheadAttention` must never be used on MPS in torch 2.13.0 — it stalls
+- `torch.nn.MultiheadAttention` must never be used on MPS in torch 2.13.0: it stalls
   outright. Use `torch.nn.functional.scaled_dot_product_attention`. N-HiTS is MLP-based
   and unaffected.
 - One device per process, always. See ADR 0012 for the related and much sharper crash.

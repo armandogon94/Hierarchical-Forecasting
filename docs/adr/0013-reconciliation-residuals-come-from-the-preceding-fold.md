@@ -8,9 +8,9 @@
 `MinTrace(wls_var)` and `MinTrace(mint_shrink)` need in-sample residuals. Three options
 were available:
 
-1. Refit each base model on a shorter window to generate fitted values — doubles the cost
+1. Refit each base model on a shorter window to generate fitted values: doubles the cost
    of every model and changes what "the model" means.
-2. Use the model's fitted values on the training window — most of our models
+2. Use the model's fitted values on the training window: most of our models
    (SeasonalNaive, Croston via `statsforecast.forecast`) do not expose them.
 3. Use a strictly earlier, strictly disjoint out-of-sample window.
 
@@ -32,7 +32,7 @@ variance-based methods have no residual source there and their rows read
 
 - No reconciler ever sees the window it is about to be scored on.
 - The residual sample is **28 columns wide**. That is thin for a diagonal variance
-  estimate and hopeless for a 42,840 × 42,840 covariance — see ADR 0005. The narrowness
+  estimate and hopeless for a 42,840 × 42,840 covariance: see ADR 0005. The narrowness
   is a real limitation of this design and is listed in the README.
 - Widening it (e.g. concatenating several preceding folds) is the obvious next improvement
   and is recorded in `docs/PROGRESS.md` as future work.

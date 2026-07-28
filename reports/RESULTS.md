@@ -17,9 +17,9 @@ summing matrix into **42,840 series across 12 levels**.
 
 Two evaluation regimes, both reported for every model:
 
-- **`WRMSSE holdout`** — train `d_1…d_1941`, test `d_1942…d_1969`. This is the *exact* window
+- **`WRMSSE holdout`**: train `d_1…d_1941`, test `d_1942…d_1969`. This is the *exact* window
   the M5 Accuracy private leaderboard was scored on.
-- **`WRMSSE 4-fold mean ± std`** — rolling origins at `d_1829 / 1857 / 1885 / 1913`, h=28. Model
+- **`WRMSSE 4-fold mean ± std`**: rolling origins at `d_1829 / 1857 / 1885 / 1913`, h=28. Model
   selection happened here and only here.
 
 The holdout was touched once, at the end. No reconciler, hyperparameter or feature window was
@@ -62,7 +62,7 @@ This is the part of the project that mattered most, and it is upstream of every 
 | Recomputed weights vs `weights_evaluation.csv` | **`max abs diff = 5.000e-13`** over **all 42,840 rows** |
 | Recomputed `Dollar_Sales` vs official | `max abs diff = 7.78e-08` |
 | Weight sum per level | `1.000000000` for all 12 |
-| Weight window | `d_1914…d_1941`, total **3,900,976.02** — matches the official per-level total |
+| Weight window | `d_1914…d_1941`, total **3,900,976.02**: matches the official per-level total |
 | Summing matrix | sparse CSR 42,840 × 30,490, **`nnz = 365,880`** (= 12 × 30,490), data 1.4 MB |
 | Bottom-up aggregation | reproduces the bottom block **exactly** (integer equality) |
 | Leakage sentinel | post-cutoff days set to 10⁶ at all 5 cutoffs → **all 30 feature columns bit-identical** |
@@ -71,7 +71,7 @@ Three things this gate caught that would otherwise have been silent:
 
 1. **The weight window.** `d_1914…d_1941` gives 3,900,976.02 and matches. The preceding window
    `d_1886…d_1913` gives **3,748,180.05** and does not. Both look equally plausible in code.
-2. **Level 11 is keyed `(state_id, item_id)` — state first.** The reverse of what "Item × State"
+2. **Level 11 is keyed `(state_id, item_id)`: state first.** The reverse of what "Item × State"
    suggests. Wrong order misaligns 9,147 series while still producing a plausible score.
 3. **`sell_price` must be float64.** At float32 the dollar totals drift by up to 1.7e-02, which
    reads like a real disagreement but is pure representation error.
@@ -109,29 +109,29 @@ point: any implementation where all-zeros is *not* clearly worst has an inverted
 metric. `scripts/verify_fresh_clone.sh` asserts exactly that.
 
 **`Naive` (last observed day, repeated 28 times).** Loses badly because it inherits one day's
-worth of noise — on an intermittent series that day is usually zero, and when it is not, the
+worth of noise: on an intermittent series that day is usually zero, and when it is not, the
 value is repeated 28 times.
 
-**`SeasonalNaive(7)` — the real bar.** Repeating the last full week beats every classical
+**`SeasonalNaive(7)`: the real bar.** Repeating the last full week beats every classical
 intermittent-demand method here. Weekly seasonality is the dominant structure in retail demand,
 and a method that captures it crudely beats methods that model intermittency well but ignore the
 day of week entirely.
 
-**The Croston family, ADIDA, IMAPA, TSB — the null result.** These exist precisely for
+**The Croston family, ADIDA, IMAPA, TSB: the null result.** These exist precisely for
 68%-zero data: they decompose demand into *size* and *interval* and smooth each separately. They
 all lose to `SeasonalNaive(7)`, on the holdout and on all four rolling folds. The reason is
 visible in the model class: every one of them produces a **flat** forecast across the horizon.
 They cannot express "Saturdays are busy", and on this data that costs more than modelling
 intermittency gains. This matches the published M5 literature.
 
-**`LightGBM-Tweedie (direct)` — the winner.** A single global model over all 30,490 series with
+**`LightGBM-Tweedie (direct)`: the winner.** A single global model over all 30,490 series with
 a Tweedie objective. Three things drive the margin: (a) a **global** model sees 6.8 M training
 rows and learns cross-series patterns that a per-series model with 1,941 points cannot; (b) the
 **Tweedie** objective (compound Poisson-gamma, a point mass at zero plus a positive continuous
 part) matches the actual generating process, where L2 does not; (c) it has access to calendar,
 SNAP and price features that no classical method uses.
 
-**`LightGBM-Tweedie (recursive)` — a large, honest loss.** *Same booster, same features*, the
+**`LightGBM-Tweedie (recursive)`: a large, honest loss.** *Same booster, same features*, the
 only difference being that it feeds its own prediction back into the history 28 times. On
 68%-zero data each step's error becomes the next step's input, and the lag/rolling features
 degrade into functions of the model's own output. Reported because the direct-vs-recursive
@@ -170,7 +170,7 @@ unweighted mean forces a model to be good at both, and this table is where you s
 
 ---
 
-## 5. Reconciliation — the headline null result
+## 5. Reconciliation: the headline null result
 
 <!-- TABLE:reconciliation -->
 Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
@@ -196,7 +196,7 @@ forecast built that way is *already* bottom-up coherent: `S @ yhat_bottom` satis
 adding-up constraint by construction. So:
 
 - **`BottomUp` is an exact no-op.** It discards the aggregate rows and re-derives them from the
-  bottom — which is precisely how they were made. `reconciliation/bottom_up.py` (our own 30-line
+  bottom, which is precisely how they were made. `reconciliation/bottom_up.py` (our own 30-line
   implementation) and `hierarchicalforecast.BottomUpSparse` agree to **0.0, exactly**, on a
   91-series fixture, which is how we know the two agree about `S`, the row ordering *and* the
   bottom-block identification.
@@ -206,7 +206,7 @@ adding-up constraint by construction. So:
   Key Findings bullet.
 - **`TopDown` and `MiddleOut` are mathematically inapplicable.** `hierarchicalforecast` refuses
   them: `Top-down reconciliation requires strictly hierarchical structures.` The M5 12-level
-  structure is a **grouped** hierarchy — `Level 10 (Item)` aggregates across all stores, cutting
+  structure is a **grouped** hierarchy: `Level 10 (Item)` aggregates across all stores, cutting
   across `Level 3 (Store)`; `Level 6 (State × Category)` is not nested under `Level 3`. No
   bottom series has a unique parent, so there is no proportion to disaggregate *by*. See
   [ADR 0014](../docs/adr/0014-m5-is-a-grouped-not-hierarchical-structure.md).
@@ -215,10 +215,10 @@ adding-up constraint by construction. So:
   [ADR 0005](../docs/adr/0005-mint-shrink-memory-ceiling-and-reduced-hierarchy-fallback.md).
 
 Every reconciled forecast that *did* run satisfies `‖S·ỹ_bottom − ỹ_agg‖∞ < 1e-6`, asserted in
-production code at runtime for every model × method combination — not only in tests.
+production code at runtime for every model × method combination, not only in tests.
 
 **The answer to the research question is therefore: no, and the "cost of coherence" is zero
-here — because coherence was free.** Forecast at the bottom level and aggregate, and you get
+here, because coherence was free.** Forecast at the bottom level and aggregate, and you get
 coherence for nothing. Reconciliation earns its compute only when base forecasts are produced
 *independently at each level*, which is a different architecture from the one that wins.
 
@@ -239,7 +239,7 @@ the repo it replaces published a fabricated one.
 4. **Two of the six requested reconcilers cannot be run on this data at all**, for a
    mathematical reason rather than an engineering one.
 5. **`MinT(shrink)` and `AutoETS` were not run**, each with its measured wall (14.7 GB and
-   ≈2.9 h respectively). Neither is claimed to be worse — they are **unmeasured**, which is a
+   ≈2.9 h respectively). Neither is claimed to be worse: they are **unmeasured**, which is a
    different statement.
 6. **No neural row.** Slice 6 was not reached. The cell is empty rather than estimated.
 
@@ -274,14 +274,14 @@ One engineering note worth more than the timings: `03_train_gbm.py` initially di
 importing **torch** before **LightGBM** trains crashes the process, because both link their own
 `libomp` and two OpenMP runtimes in one process is a hard crash. `utils/seeding.set_seed()` was
 lazily importing torch on every stage. The fix makes torch seeding opt-in and raises a *named*
-`OpenMPConflictError` if torch is already loaded — turning a silent segfault into a message that
+`OpenMPConflictError` if torch is already loaded: turning a silent segfault into a message that
 names the cause. [ADR 0012](../docs/adr/0012-torch-and-lightgbm-must-not-share-a-process.md).
 
 ---
 
 ## 8. External context
 
-> **`WARNING: unverified`** — the following figure is cited from the competition and was **not**
+> **`WARNING: unverified`**: source <https://www.kaggle.com/competitions/m5-forecasting-accuracy/leaderboard>; the following figure was **not**
 > produced by this repository.
 
 The M5 Accuracy **final private leaderboard** was scored on exactly `d_1942…d_1969`, the same
@@ -294,7 +294,7 @@ organization, and implementation"*, **International Journal of Forecasting** 38(
 
 This repo's best score is above 0.520, which is the expected and correct outcome for a single
 un-tuned configuration against months of competition effort and heavy ensembling. **A score
-materially *below* 0.520 would be treated as a leak to audit, not a win to publish** — that is
+materially *below* 0.520 would be treated as a leak to audit, not a win to publish.** That is
 what `SUSPICIOUS_WRMSSE_BELOW: 0.52` encodes.
 
 Separately worth noting as corroboration rather than as our own result: `SeasonalNaive(7)`
@@ -314,8 +314,8 @@ In rough order of expected value per hour of work:
    of one). Cheap, and it is the binding constraint on `MinT(wls_var)` and `MinT(shrink)`.
 3. **A real hyperparameter search.** The committed grid is one point per parameter. Likely to
    improve the GBM number; very unlikely to change the ranking.
-4. **The N-HiTS row plus the MPS-vs-CPU benchmark.** Expected to *lose* to LightGBM — every
-   top-5 M5 Accuracy solution used gradient boosting — but the measurement is the deliverable.
+4. **The N-HiTS row plus the MPS-vs-CPU benchmark.** Expected to *lose* to LightGBM. Every
+   top-5 M5 Accuracy solution used gradient boosting, but the measurement is the deliverable.
 5. **`MinT(shrink)` on the reduced 84-series hierarchy.** Already configured; would replace an
    unmeasured cell with a measured one.
 6. **Price rank within department.** The one specified feature not implemented.

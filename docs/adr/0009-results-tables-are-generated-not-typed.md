@@ -17,10 +17,10 @@ measurement cannot satisfy both.
 
 **One source of truth, split by determinism.**
 
-- `reports/metrics.jsonl` — the deterministic payload only: model, reconciler, fold,
+- `reports/metrics.jsonl` contains the deterministic payload only: model, reconciler, fold,
   level, `wrmsse`, `rmsse`, series counts, `weight_covered`, `coverage`, `dataset`,
   `seed`, `device`, `git_sha`. No timings, no timestamps.
-- `reports/compute.jsonl` — `fit_s`, `predict_s`, `peak_rss_gb`, `ms_per_series`,
+- `reports/compute.jsonl` contains `fit_s`, `predict_s`, `peak_rss_gb`, `ms_per_series`,
   `utc_ts`. Inherently non-reproducible, and labelled as such.
 
 `scripts/check_results_table.py` regenerates every table from those files into

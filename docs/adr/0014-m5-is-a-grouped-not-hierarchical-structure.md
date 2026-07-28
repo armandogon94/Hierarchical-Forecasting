@@ -14,14 +14,14 @@ The brief asks for six reconcilers including `TopDown(forecast_proportions)` and
 This is not a bug in the adapter. It is a structural fact about M5 that most write-ups
 gloss over.
 
-## Context — why it is refused
+## Context: why it is refused
 
 A *strictly hierarchical* (tree) structure gives every node exactly one parent. The M5
 12-level structure does not:
 
 - **Level 10 (Item, 3,049)** aggregates one item across *all 10 stores*, cutting straight
   across Level 3 (Store).
-- **Level 6 (State × Category)** is not nested under Level 3 (Store) — the two partitions
+- **Level 6 (State × Category)** is not nested under Level 3 (Store): the two partitions
   cross.
 - A Level-12 series therefore has many ancestors at the same "depth", not one.
 

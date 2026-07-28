@@ -11,7 +11,7 @@ launch mask, and which of the two published weights files you use. Every one of 
 errors produces a number that *looks* like a WRMSSE.
 
 A wrong metric silently invalidates every other number in the repo. Using a library
-implementation would remove the error but also remove the evidence — and this repo exists
+implementation would remove the error but also remove the evidence, and this repo exists
 partly to demonstrate metric rigour.
 
 ## Decision
@@ -24,14 +24,14 @@ to `1e-6` before any model is allowed to run.
 MEASURED, 2026-07-25, full panel:
 
 - `max |our weight − official| = 5.000e-13` over **all 42,840 rows**, joined on
-  `(Level_id, Agg_Level_1, Agg_Level_2)` — never positionally.
+  `(Level_id, Agg_Level_1, Agg_Level_2)`: never positionally.
 - `max |our Dollar_Sales − official| = 7.78e-08`
 - every one of the 12 levels sums to `1.000000000`
 - the window is `d_1914…d_1941` (the last 28 **training** days), total `3,900,976.02`
 
 Two findings the gate produced, both of which would otherwise have been silent:
 
-1. **Level 11 is keyed `(state_id, item_id)` — state first** — in the official file, the
+1. **Level 11 is keyed `(state_id, item_id)`, state first.** In the official file, the
    reverse of what "Item × State" suggests. The wrong order misaligns 9,147 series while
    still yielding a plausible score. It is now declared as data in `cfg/hierarchy_m5.yaml`.
 2. `sell_price` must be `DOUBLE`. At float32 the dollar totals drift by up to 1.7e-02,

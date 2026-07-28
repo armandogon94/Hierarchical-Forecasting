@@ -6,7 +6,7 @@
 ## Context
 
 `S` maps 30,490 bottom series to all 42,840 series. Dense at float32 that is
-42,840 × 30,490 × 4 B = **5.2 GB** — an allocation that would dominate the memory budget
+42,840 × 30,490 × 4 B = **5.2 GB**: an allocation that would dominate the memory budget
 and would be created accidentally by a single `.toarray()` or by handing `S` to a library
 that densifies internally.
 
@@ -15,7 +15,7 @@ that densifies internally.
 `S` is a `scipy.sparse.csr_matrix` of int32, and its structure is asserted at build time
 rather than trusted:
 
-- `nnz == 12 × 30,490 == 365,880` exactly — every bottom series belongs to exactly one
+- `nnz == 12 × 30,490 == 365,880` exactly: every bottom series belongs to exactly one
   series per level, so this is a structural invariant, not an estimate
 - every column sums to exactly 12
 - all data values are 1

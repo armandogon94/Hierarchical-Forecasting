@@ -33,7 +33,7 @@ flowchart TD
 
 **The decision this encodes:** leak safety is *structural*, not procedural. The holdout actuals
 (red) are written to a different Parquet file from the training panel, and only the evaluator
-ever opens it — so a feature builder cannot read the future even by mistake. Everything
+ever opens it, so a feature builder cannot read the future even by mistake. Everything
 converges on `reports/metrics.jsonl`, which is the single input to every published table, so a
 hand-typed number cannot survive `make report`.
 
@@ -71,7 +71,7 @@ flowchart TB
 **42,840 series across 12 levels.**
 
 **The decision this encodes:** the levels are declared as *data* in `cfg/hierarchy_m5.yaml`, not
-as code, because their key ORDER is load-bearing and non-obvious — Level 11 is
+as code, because their key ORDER is load-bearing and non-obvious: Level 11 is
 `(state_id, item_id)`, state first, matching the official weights file and not the level's
 English name. The diagram also shows why this is a **grouped** rather than hierarchical
 structure: `L10 Item` crosses `L3 Store`, and `L6 State×Category` is not nested under `L3`. No
@@ -108,7 +108,7 @@ gantt
 **The decision this encodes:** it answers "how do I know you didn't leak?" before the question
 is asked. Every test bar starts where its own train bar ends, and the holdout (red) is disjoint
 from all four rolling test windows. `datasets/folds.py` produces this and contains **index math
-only** — it imports no data library at all, and a test greps the file to keep it that way. That
+only**. It imports no data library at all, and a test greps the file to keep it that way. That
 is *why* it cannot leak: there is nothing in it to leak.
 
 ---
@@ -134,7 +134,7 @@ flowchart TD
 ```
 
 **The decision this encodes:** the metric is *verified*, not assumed. The red node is the
-denominator, which is the bug everyone ships — 44.1% of series launch mid-panel, and including
+denominator, which is the bug everyone ships: 44.1% of series launch mid-panel, and including
 their pre-launch zeros deflates the denominator and inflates every RMSSE. The green node is the
 evidence: 42,840 recomputed weights agreeing with Walmart's published file to `5.0e-13`. That
 parity is what licenses the *unweighted* mean at the bottom of the diagram, because it confirms
@@ -214,7 +214,7 @@ classDiagram
 **The decision this encodes:** the engine is polymorphic over every forecaster and never learns
 which concrete class it holds. That single abstraction is what lets one table rank a five-line
 seasonal naive against a 6.8 M-row gradient-boosted model on identical folds with an identical
-metric — the highest-leverage design choice in the repo. Note also what is *absent*: `models/`
+metric: the highest-leverage design choice in the repo. Note also what is *absent*: `models/`
 never imports from `reconciliation/` or `metrics/`. The engine composes them, and a test greps
 the package to enforce it.
 
@@ -227,7 +227,7 @@ These are enforced by tests, not conventions you may bend:
 | Invariant | Enforced by |
 |---|---|
 | `models/` never imports `reconciliation/` or `metrics/` | `tests/models/test_protocol_conformance.py` greps the package |
-| `metrics/` never reads a file — it takes arrays and returns numbers | module has no I/O import |
+| `metrics/` never reads a file: it takes arrays and returns numbers | module has no I/O import |
 | `datasets/folds.py` never touches data | `tests/datasets/test_folds.py` greps for `polars`/`duckdb`/`numpy`/`scan_` |
 | The summing matrix is never densified | `validate_s()` raises; a test passes it `.toarray()` |
 | Zero hyperparameters in Python | `make verify` greps `models/` and `features/` |
@@ -245,5 +245,5 @@ Walmart's file. `backtest/engine.py` walks the folds; for each it builds a `Scor
 (scales, weights, actuals) once, then asks each registered model to `fit` and `predict` at the
 bottom level, aggregates through `S`, scores, and appends JSONL. `reconciliation/run.py` reloads
 the saved base forecasts, applies each reconciler under a memory guard, asserts coherence at
-runtime and records every outcome — including the refusals. `scripts/check_results_table.py`
+runtime and records every outcome, including the refusals. `scripts/check_results_table.py`
 renders every table from the resulting JSONL, and CI fails if what is committed differs.

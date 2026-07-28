@@ -8,7 +8,7 @@
 The `lightgbm 4.7.0` macOS-arm64 wheel links `@rpath/libomp.dylib` and does **not**
 bundle it. Without Homebrew's libomp, `import lightgbm` dies with a bare `OSError` whose
 text says nothing about the cause or the cure. The manylinux wheels have no such
-requirement, so CI and Docker are unaffected — which makes the failure look like a
+requirement, so CI and Docker are unaffected, which makes the failure look like a
 mysterious "works in CI, not on my Mac".
 
 ## Decision

@@ -1,15 +1,15 @@
-# Data — M5 / Walmart
+# Data: M5 / Walmart
 
 ## Provenance
 
 | | |
 |---|---|
-| **Dataset** | M5 Forecasting — Accuracy (Kaggle competition data) |
-| **Obtained from** | `https://github.com/Nixtla/m5-forecasts/raw/main/datasets/m5.zip` — the **ungated** Nixtla mirror |
+| **Dataset** | M5 Forecasting: Accuracy (Kaggle competition data) |
+| **Obtained from** | `https://github.com/Nixtla/m5-forecasts/raw/main/datasets/m5.zip`: the **ungated** Nixtla mirror |
 | **Archive SHA-256** | `cc704ba15d6802f8262e6ec7d4c6041e4ad6366a94365e8c84f721e450eed774` |
 | **Archive size** | 50,219,189 bytes (47.9 MiB), 8 members, 488,511,649 bytes uncompressed |
 | **Credentials required** | **None.** No Kaggle account, no DUA, no API key, no click-through licence |
-| **Verified live** | 2026-07-25 — HTTP 200, checksum matched byte-for-byte |
+| **Verified live** | 2026-07-25: HTTP 200, checksum matched byte-for-byte |
 | **Coverage** | 2011-01-29 → 2016-06-19 (1,969 days) |
 
 Fetch it with `make data`, which calls `scripts/download_data.py`. That script asserts
@@ -23,7 +23,7 @@ The M5 data is **© Walmart**, released for the M5 competition. It is **not** an
 open-content licence and **it is not ours to redistribute.**
 
 - The 466 MB of extracted CSVs are **not committed**.
-- The derived full Parquet panel is **not committed either** — a derived work of
+- The derived full Parquet panel is **not committed either**: a derived work of
   non-redistributable data is still non-redistributable.
 - `data/sample/` is a seeded M5 derivation and is therefore **local-only and ignored**.
   Rebuild it with `make data && make sample`; never add it to Git.
@@ -72,7 +72,7 @@ The resulting rows remain © Walmart/M5, are not redistributable, and are ignore
 Git. `make all-sample` remains available for local M5-shaped development after those
 two commands.
 
-## 🚩 GOTCHA — this mirror has **no `id` column**
+## 🚩 GOTCHA: this mirror has **no `id` column**
 
 Every M5 notebook on the internet does `df['id']` (e.g. `HOBBIES_1_001_CA_1_evaluation`).
 **That column does not exist here.** The sales CSVs begin at `item_id`. Any copy-pasted
@@ -87,7 +87,7 @@ unique_id = item_id || '_' || store_id      ->  30,490 unique bottom-level ids
 …in exactly one place per language: `UNIQUE_ID_SQL` in `datasets/prepare.py` (SQL) and
 `unique_id_expr()` in `datasets/panel.py` (Python). `datasets.panel.assert_key_parity()`
 then proves the resulting 30,490-element key **set** equals the Level-12 key set of
-`weights_evaluation.csv` — set equality, not length equality, because two 30,490-element
+`weights_evaluation.csv`: set equality, not length equality, because two 30,490-element
 sets can have the same size and disagree on every element. That failure mode produces a
 plausible-looking but completely meaningless WRMSSE, which is exactly why it is asserted
 rather than assumed.
@@ -100,7 +100,7 @@ plausible score that is not comparable to anything. `cfg/workflow_m5_full.yaml` 
 `WEIGHTS_FILE: weights_evaluation.csv`, a test asserts it, and a second test asserts
 that the validation file *would fail* the parity gate.
 
-**Measured:** the evaluation weights are dollar sales over **`d_1914…d_1941`** — the last
+**Measured:** the evaluation weights are dollar sales over **`d_1914…d_1941`**: the last
 28 training days. Summing `y × sell_price` over that window gives **3,900,976.02**, which
 matches the official per-level `Dollar_Sales` total. The preceding window
 (`d_1886…d_1913`) gives **3,748,180.05** and does **not** match.
@@ -129,12 +129,12 @@ rebased holdout scores forecasts against the wrong 28 days.
 
 | Column | dtype | Units | Nullable | Notes |
 |---|---|---|---|---|
-| `unique_id` | string (dict) | — | no | `item_id_store_id`; constructed, not present in the source |
-| `item_id` | string | — | no | 3,049 distinct, e.g. `HOBBIES_1_001` |
-| `dept_id` | string | — | no | 7 distinct |
-| `cat_id` | string | — | no | 3 distinct: `FOODS`, `HOBBIES`, `HOUSEHOLD` |
-| `store_id` | string | — | no | 10 distinct, e.g. `CA_1` |
-| `state_id` | string | — | no | 3 distinct: `CA`, `TX`, `WI` |
+| `unique_id` | string (dict) | N/A | no | `item_id_store_id`; constructed, not present in the source |
+| `item_id` | string | N/A | no | 3,049 distinct, e.g. `HOBBIES_1_001` |
+| `dept_id` | string | N/A | no | 7 distinct |
+| `cat_id` | string | N/A | no | 3 distinct: `FOODS`, `HOBBIES`, `HOUSEHOLD` |
+| `store_id` | string | N/A | no | 10 distinct, e.g. `CA_1` |
+| `state_id` | string | N/A | no | 3 distinct: `CA`, `TX`, `WI` |
 | `d` | int16 | day index | no | 1…1941 (training), 1942…1969 (holdout, separate file) |
 | `y` | int16 | units sold | no | ≥ 0; 0 means no sale, not missing |
 
@@ -142,23 +142,23 @@ rebased holdout scores forecasts against the wrong 28 days.
 
 | Column | dtype | Units | Nullable | Notes |
 |---|---|---|---|---|
-| `d` | int32 | day index | no | **Materialised here** — the CSV has no `d` column; row order *is* the day index (row 1 = `d_1` = 2011-01-29) |
-| `date` | date | — | no | |
+| `d` | int32 | day index | no | **Materialised here**: the CSV has no `d` column; row order *is* the day index (row 1 = `d_1` = 2011-01-29) |
+| `date` | date | N/A | no | |
 | `wm_yr_wk` | int32 | Walmart week | no | the join key to `sell_prices.csv` |
-| `weekday`, `wday` | string, int8 | — | no | `wday` 1 = Saturday |
-| `month`, `year` | int8, int16 | — | no | |
-| `event_name_1/2`, `event_type_1/2` | string | — | **yes** (`"NA"`) | two concurrent events possible |
+| `weekday`, `wday` | string, int8 | N/A | no | `wday` 1 = Saturday |
+| `month`, `year` | int8, int16 | N/A | no | |
+| `event_name_1/2`, `event_type_1/2` | string | N/A | **yes** (`"NA"`) | two concurrent events possible |
 | `snap_CA`, `snap_TX`, `snap_WI` | int8 | 0/1 | no | SNAP benefit issuance; **schedules differ by state** |
 
 ### `sell_prices.csv` → `data/interim/prices_daily.parquet`
 
 | Column | dtype | Units | Nullable | Notes |
 |---|---|---|---|---|
-| `unique_id` | string (dict) | — | no | |
+| `unique_id` | string (dict) | N/A | no | |
 | `d` | int16 | day index | no | weekly price fanned out to days via `wm_yr_wk` |
 | `sell_price` | **float64** | USD | no | `DOUBLE`, not `FLOAT`: at float32 the recomputed `Dollar_Sales` drift from the official file by up to 1.7e-02 purely from rounding, which reads as a real disagreement |
 
-**Absent rows are meaningful.** Not every `(series, day)` has a price — a product with no
+**Absent rows are meaningful.** Not every `(series, day)` has a price: a product with no
 price in a week was not on sale. Those rows are **missing, not zero**, and the inner join
 in `hierarchy/weights.py` is what makes the dollar weights match the official file.
 
@@ -183,10 +183,10 @@ Unpivoting `sales_train_evaluation.csv` to long format (DuckDB, this machine, 20
 
 | Path | Rows | Contents |
 |---|---|---|
-| `data/interim/sales_long.parquet` | 59,181,090 | `unique_id, d, y` — training only, `d_1…d_1941` |
+| `data/interim/sales_long.parquet` | 59,181,090 | `unique_id, d, y`: training only, `d_1…d_1941` |
 | `data/interim/holdout_long.parquet` | 853,720 | `d_1942…d_1969`. **A separate file on purpose:** a feature builder physically cannot read the holdout from `sales_long.parquet` |
 | `data/interim/items.parquet` | 30,490 | the dimension table; strings live here, never in the 59 M-row fact table |
 | `data/interim/calendar.parquet` | 1,969 | |
 | `data/interim/prices_daily.parquet` | 47,735,397 | |
 | `data/processed/weights.parquet` | 42,840 | the **verified** weight vector in canonical row order |
-| `data/processed/summing_matrix.npz` | — | sparse `S`, 42,840 × 30,490, 365,880 nnz |
+| `data/processed/summing_matrix.npz` | N/A | sparse `S`, 42,840 × 30,490, 365,880 nnz |

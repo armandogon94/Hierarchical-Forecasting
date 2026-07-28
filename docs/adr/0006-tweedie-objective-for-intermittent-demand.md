@@ -8,7 +8,7 @@
 MEASURED: **68.0% of the 59,181,090 daily observations are exactly zero.** An L2
 objective assumes errors are symmetric around a conditional mean; here that mean is a
 value the series almost never takes. Optimising squared error on zero-inflated counts
-produces forecasts that are systematically wrong in a specific way — smeared positive
+produces forecasts that are systematically wrong in a specific way: smeared positive
 mass across days that will be zero.
 
 ## Decision
@@ -18,7 +18,7 @@ mass across days that will be zero.
 
 The Tweedie distribution with `1 < p < 2` is a compound Poisson-gamma: a point mass at
 zero plus a continuous positive part. That is the generative story of intermittent retail
-demand almost exactly — a random number of purchase events, each of random size.
+demand almost exactly: a random number of purchase events, each of random size.
 
 Every hyperparameter lives in `cfg/hp_lightgbm.json`. There are none in Python, and a
 grep in the verification step enforces it.

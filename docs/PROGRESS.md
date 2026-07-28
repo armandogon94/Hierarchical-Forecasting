@@ -1,7 +1,59 @@
-# PROGRESS — `28-hierarchical-forecasting`
+# PROGRESS: `28-hierarchical-forecasting`
 
 **This file is the resume point.** A fresh session starts by reading
 `git log --oneline -20` and continuing from §6 NEXT ACTION.
+
+## Static gate repair on 2026-07-27
+
+**Status:** all permitted static gates are green in the working tree. Local commits remain
+blocked because the managed filesystem denies creation of `.git/index.lock` during `git commit`.
+No server, browser, Docker command, simulator, network fetch, or training stage was run.
+
+**RED evidence:**
+
+- `python scripts/check_tree.py` exited 1 and named the two missing README tree entries.
+- `git ls-files '*.md' | xargs grep -c $'\u2014'` reported 141 total matches.
+- `.venv/bin/pytest -q --cov --cov-report=term-missing` exited 1 after 170 passing tests because
+  measured coverage was 67.39% against the unchanged 80% threshold.
+- The docs workflow citation check exited 1 because two warning lines placed their source URL
+  on the following line.
+
+**Implemented outcome:**
+
+- The documented tree renderer now includes every staged test path.
+- All 141 tracked Markdown em dashes were rewritten as clean punctuation without changing a
+  digit. The Markdown generators were inspected and did not emit the character.
+- Focused tests cover DuckDB preparation, reconciliation method dispatch and guards, and the
+  reconciliation-stage runner. Native imports remain deferred until after model conformance,
+  matching the production process boundary.
+- Both citation warnings now carry their source URL on the warning line.
+
+**GREEN evidence:**
+
+- `python scripts/check_tree.py`: exit 0.
+- `git ls-files '*.md' | xargs grep -c $'\u2014'`: every file reports 0; total match count 0.
+- `.venv/bin/ruff check .`: exit 0.
+- `.venv/bin/ruff format --check .`: exit 0, 107 files already formatted.
+- `.venv/bin/mypy --strict hierarchy metrics reconciliation models/protocols.py`: exit 0,
+  no issues in 15 source files.
+- `.venv/bin/pytest -q --cov --cov-report=term-missing`: exit 0, 200 passed in 184.86 seconds,
+  measured coverage 82.45%.
+- `.venv/bin/python scripts/check_results_table.py --check`: exit 0.
+- The anti-fabrication negative control rejected an edited table digit, the fixture renderer
+  rejected synthetic rows and both bypass flags, the external-citation check passed, and the
+  repository-hygiene workflow command exited 0.
+
+**Skipped under the task boundary:** `scripts/check_diagram_text.py` and `make diagrams-check`
+start headless Chromium; the Docker job requires Docker; `make all-synthetic` and the
+fresh-clone verifier run pipeline stages and may fetch dependencies. The user prohibited each
+corresponding action class for this task.
+
+**BLOCKED:** the required local commits. Exact failure:
+`fatal: Unable to create '.git/index.lock': Operation not permitted`.
+
+**NEXT ACTION:** in an environment with writable Git metadata, create the focused local commits
+with the configured Armando Gonzalez identity, rerun the static gates, and confirm
+`git status --porcelain` is empty. Do not push.
 
 ## Diagram label containment
 
@@ -37,12 +89,12 @@ README and diagram edits were preserved; only README was included because this t
 
 **Status as of 2026-07-25 (overnight autonomous session):** slices 0–5 and 7 are complete and
 committed with real measured numbers on the full M5 panel. Slice 6 (neural) and slice 8
-(foundation model) were **not started**. The weight-parity gate — the blocking gate for the whole
-project — **passes at 5.0e-13**.
+(foundation model) were **not started**. The weight-parity gate, the blocking gate for the whole
+project, **passes at 5.0e-13**.
 
 ---
 
-## Corrective task 28-C — rescore saved forecasts with origin-local weights
+## Corrective task 28-C: rescore saved forecasts with origin-local weights
 
 **Status:** COMPLETE and **committed** on 2026-07-26, in nine pathspec-scoped commits starting at
 `229e7ea`. Config: `cfg/workflow_m5_full.yaml`, seed 1337, CPU. No model was fit, Docker was not
@@ -141,7 +193,7 @@ so they are not an alternative source of truth.
 
 ---
 
-## Corrective task 28-B — origin-local evaluation weights
+## Corrective task 28-B: origin-local evaluation weights
 
 **Status:** implementation and focused verification complete and committed as `0fac490` on
 2026-07-25; base forecasts rescored by Task 28-C. Baseline `da22881`. Existing untracked Task 28-A
@@ -193,7 +245,7 @@ reconciled arrays were saved and Task 28-C prohibited running reconciliation.
 
 ---
 
-## 0. Task 28-A — restricted-fixture publication blocker
+## 0. Task 28-A: restricted-fixture publication blocker
 
 **Status:** COMPLETE on 2026-07-26. Baseline `b80fbca87affb36f7f611795eba1038c81366c4d`. The
 Git-index transition landed in three steps: `da22881` and `d97774e` untracked every M5-derived file
@@ -208,7 +260,7 @@ index; seeded `data/synthetic/` is the freely redistributable offline quickstart
 
 **Current Git truth:** `git ls-files data/sample` prints nothing and `git ls-files data/synthetic`
 lists the six generated Parquets plus `MANIFEST.json`. `data/synthetic/weights.parquet` and
-`summing_matrix.npz` stay ignored on purpose — stage 01 regenerates them, so the fixture does not
+`summing_matrix.npz` stay ignored on purpose: stage 01 regenerates them, so the fixture does not
 own them. The local M5 sample is still on disk and still ignored.
 
 **RED evidence captured before implementation:**
@@ -238,26 +290,26 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
 
 ## 1. Slices: done / in-progress / not started
 
-### ✅ Slice 0 — Skeleton, data acquisition, green CI
+### ✅ Slice 0: Skeleton, data acquisition, green CI
 - [x] `uv.lock` committed; `.python-version`; `.dockerignore`; `.pre-commit-config.yaml`; `Makefile`
 - [x] ruff + mypy configured and green; `mypy --strict` clean on the correctness core
-- [x] `scripts/download_data.py` — hard SHA-256 assert, 3 bounded retries, idempotent skip, `--dest`
+- [x] `scripts/download_data.py`: hard SHA-256 assert, 3 bounded retries, idempotent skip, `--dest`
 - [x] Named exceptions (`ChecksumMismatchError`, `DownloadFailedError`, `ArchiveLayoutError`)
-- [x] `datasets/prepare.py` — DuckDB UNPIVOT → 59,181,090-row Parquet
-- [x] `datasets/panel.py` — `unique_id` built in one place per language, key parity asserted
+- [x] `datasets/prepare.py`: DuckDB UNPIVOT → 59,181,090-row Parquet
+- [x] `datasets/panel.py`: `unique_id` built in one place per language, key parity asserted
 - [x] Daily price table joined through `wm_yr_wk` (47,735,397 rows)
 - [x] `scripts/make_sample.py` + the historical `data/sample/` commit. Task 28-A makes this
   M5-derived fixture local-only; the index removal is pending the owner-side command in §4.
 - [x] `data/README.md` complete
 - [x] `.github/workflows/ci.yml`
-- ⚠️ **Not verified:** CI has never actually run — the repo is local-only and must not be pushed.
+- ⚠️ **Not verified:** CI has never actually run. The repo is local-only and must not be pushed.
   The workflow files are written but their green/red status is unknown.
 - ⚠️ **Not done:** the deliberate-corrupt-byte test was not executed end to end. The code path
   exists and raises `ChecksumMismatchError`; it was not exercised by flipping a real byte.
 
-### ✅ Slice 1 — The hierarchy and a WRMSSE you can PROVE is correct
-- [x] `cfg/hierarchy_m5.yaml` — 12 levels as data, including the Level-11 key-order gotcha
-- [x] `cfg/schema.py` — Pydantic; unknown keys and descending cutoffs both rejected
+### ✅ Slice 1: The hierarchy and a WRMSSE you can PROVE is correct
+- [x] `cfg/hierarchy_m5.yaml`: 12 levels as data, including the Level-11 key-order gotcha
+- [x] `cfg/schema.py`: Pydantic; unknown keys and descending cutoffs both rejected
 - [x] `hierarchy/spec.py`, `summing_matrix.py`, `aggregate.py`, `weights.py`
 - [x] `metrics/scaling.py`, `metrics/wrmsse.py` + `WrmsseAccumulator`
 - [x] Cardinalities asserted **individually** (12 parametrised tests)
@@ -270,19 +322,19 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
   suspiciously good row. **This is the most important gap in the repo.**
 - [x] All-zeros reference committed to `reports/metrics.jsonl` (holdout 5.3907)
 
-### ✅ Slice 2 — Rolling-origin backtest harness + first real model
-- [x] `datasets/folds.py` — 4 folds + holdout, index math only, grep-enforced
-- [x] `backtest/engine.py` — restartable per fold, JSONL per (model, reconciler, fold, level)
-- [x] `backtest/leakage.py` — sentinel injector, used as test and as live assertion
+### ✅ Slice 2: Rolling-origin backtest harness + first real model
+- [x] `datasets/folds.py`: 4 folds + holdout, index math only, grep-enforced
+- [x] `backtest/engine.py`: restartable per fold, JSONL per (model, reconciler, fold, level)
+- [x] `backtest/leakage.py`: sentinel injector, used as test and as live assertion
 - [x] `models/protocols.py`, `registry.py` (unknown name raises `KeyError` listing options)
-- [x] `models/baselines.py` — `AllZeros`, `Naive`, `SeasonalNaive(7)`
-- [x] `utils/runs.py`, `utils/run_meta.py` — `runs/run_N/run_meta.json` + `latest` pointer
+- [x] `models/baselines.py`: `AllZeros`, `Naive`, `SeasonalNaive(7)`
+- [x] `utils/runs.py`, `utils/run_meta.py`: `runs/run_N/run_meta.json` + `latest` pointer
 - [x] **Byte-identical `metrics.jsonl` across two cold runs at seed 1337** (verified, `diff -q`)
-- [ ] `tests/backtest/test_engine_restart.py` — **NOT WRITTEN.** The engine *is* restartable
+- [ ] `tests/backtest/test_engine_restart.py`: **NOT WRITTEN.** The engine *is* restartable
   (per-fold `done.json` markers) but there is no automated test proving resume-from-fold-2
   equals straight-through.
 
-### ✅ Slice 3 — Intermittent-demand classical family
+### ✅ Slice 3: Intermittent-demand classical family
 - [x] CrostonClassic / SBA / Optimized, ADIDA, IMAPA, TSB as `statsforecast` adapters
 - [x] Wall time and peak RSS measured per method per fold
 - [x] `reports/RESULTS.md` explains why they exist and that they **lost**
@@ -291,10 +343,10 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
   restricting it to levels 1–9 instead; that needs direct aggregate-level forecasting, which this
   bottom-up architecture does not support. See §3 decision 6.
 
-### ✅ Slice 4 — Global LightGBM with a Tweedie objective
+### ✅ Slice 4: Global LightGBM with a Tweedie objective
 - [x] `features/{lags,calendar,prices,build}.py`, every function takes an explicit `cutoff_day`
 - [x] Global LightGBM, `objective="tweedie"`, both **direct** and **recursive** reported
-- [x] Zero hyperparameters in Python — all in `cfg/hp_lightgbm.json`
+- [x] Zero hyperparameters in Python: all in `cfg/hp_lightgbm.json`
 - [x] Leakage test green **with the full feature set**, all 5 cutoffs
 - [x] Memory asserted via `utils/resources.py` (peak 4.1 GB, ceiling 20 GB)
 - [ ] **Price rank within department NOT implemented.** Documented in `features/prices.py` and in
@@ -302,10 +354,10 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
 - [ ] **No grid search.** The grid is one value per parameter. Cross-producting is implemented in
   `_params()` but only one point is configured.
 
-### ✅ Slice 5 — Reconciliation across all 12 levels
-- [x] `reconciliation/bottom_up.py` — own 30-line oracle; agrees with the library to **0.0 exactly**
+### ✅ Slice 5: Reconciliation across all 12 levels
+- [x] `reconciliation/bottom_up.py`: own 30-line oracle; agrees with the library to **0.0 exactly**
 - [x] `BottomUp`, `MinT(ols)`, `MinT(wls_struct)`, `MinT(wls_var)` adapters via sparse variants
-- [x] `reconciliation/coherence.py` — asserted at RUNTIME for every model × method
+- [x] `reconciliation/coherence.py`: asserted at RUNTIME for every model × method
 - [x] `MinT(shrink)` attempted under the memory guard; measured outcome published
 - [x] `TopDown` / `MiddleOut` refusals published with the library's exact message (ADR 0014)
 - [x] `reports/RESULTS.md` states plainly that reconciliation did not help, with exact deltas
@@ -315,22 +367,22 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
   `tests/reconciliation/test_weight_provenance.py`, but the prior script-only parity and coherence
   checks still need dedicated regression tests.
 
-### ❌ Slice 6 — Global neural model + MPS-vs-CPU benchmark — **NOT STARTED**
+### ❌ Slice 6: Global neural model + MPS-vs-CPU benchmark: **NOT STARTED**
 - [ ] `models/deep.py` does not exist. `registry.load_all_models()` already tolerates its
   absence, and `04_train_deep.py` does not exist either.
 - [ ] `scripts/bench_device.py` does not exist.
 - [ ] The N-HiTS row renders as an **empty cell with a stated reason**, not a guess.
 - Note for whoever picks this up: `set_seed(..., include_torch=True)` and `--needs-torch` already
-  exist for this purpose, and **the stage MUST run in its own process** — see ADR 0012.
+  exist for this purpose, and **the stage MUST run in its own process**: see ADR 0012.
 
-### ✅ Slice 7 — Reports, diagrams, ADRs, anti-fabrication gate
+### ✅ Slice 7: Reports, diagrams, ADRs, anti-fabrication gate
 - [x] `reports/RESULTS.md` in full, with an explicit Null Results section
 - [x] All six Mermaid diagrams, inline in README/architecture.md, sources in `docs/diagrams/`
 - [x] All 22 Mermaid sources use top-level SVG text labels with the required diagram-specific init
 - [x] `scripts/check_diagram_text.py`, `make diagrams-check`, and the docs-drift CI step
 - [x] 13 ADRs (the 9 planned + 0010, 0012, 0013, 0014 from tonight's findings)
-- [x] `scripts/check_results_table.py` — regenerates every table, `--check` exits 1 on diff
-- [x] `scripts/check_tree.py` — regenerates the README repository tree
+- [x] `scripts/check_results_table.py`: regenerates every table, `--check` exits 1 on diff
+- [x] `scripts/check_tree.py`: regenerates the README repository tree
 - [x] `.github/workflows/docs-drift.yml`
 - [ ] **`docs/diagrams/*.svg` NOT exported.** `make diagrams` is implemented, but Mermaid CLI
   cannot launch Chromium inside the managed macOS sandbox. The failed HTML-label exports were
@@ -339,19 +391,19 @@ decides not to publish. Local `data/sample/` files are deliberately preserved th
   *contains* a step that proves the gate bites (it edits a digit and asserts failure), but since
   the repo cannot be pushed, no failing CI run exists to point at.
 
-### ❌ Slice 8 — Foundation-model zero-shot — **NOT STARTED (cuttable, and cut)**
+### ❌ Slice 8: Foundation-model zero-shot: **NOT STARTED (cuttable, and cut)**
 - [ ] `models/foundation.py`, `07_zeroshot.py`, `metrics/pinball.py` do not exist.
 - Cutting this is explicitly a success per the brief. No ADR was written recording a *measured*
-  reason because the slice was never attempted — and a guessed reason would be worse than none.
+  reason because the slice was never attempted, and a guessed reason would be worse than none.
 
 ---
 
-## 2. What I actually changed — per slice, with commit SHAs
+## 2. What I actually changed: per slice, with commit SHAs
 
 | Commit | Slice | What landed |
 |---|---|---|
 | `c673afe` | 0 | `scripts/download_data.py`, `datasets/prepare.py`, mirror verified live, pytorch-lightning pin fixed |
-| `b89e159` | 1 | `hierarchy/{spec,summing_matrix,aggregate,weights,build}.py` — **WEIGHT PARITY: PASS 5.0e-13** |
+| `b89e159` | 1 | `hierarchy/{spec,summing_matrix,aggregate,weights,build}.py`: **WEIGHT PARITY: PASS 5.0e-13** |
 | `33e25a4` | 2 | `backtest/{engine,scoring}.py`, `datasets/folds.py`, `models/{protocols,registry,baselines}.py` |
 | `58ccb3f` | 1,2 | 87 tests: cardinalities, weight parity + negative controls, closed-form WRMSSE, launch mask |
 | `058d52e` | 3 | Croston family / ADIDA / IMAPA / TSB adapters |
@@ -379,7 +431,7 @@ Architectural ones have numbered ADRs in [`docs/adr/`](adr/). The rest:
    fitted values (which most of our models do not expose). **ADR 0013.**
 4. **`TopDown`/`MiddleOut` refusals are published, not hidden.** M5 is a grouped, not
    hierarchical, structure. **ADR 0014.**
-5. **`pytorch-lightning` pin relaxed** — the specified one was unsatisfiable. **ADR 0010.**
+5. **`pytorch-lightning` pin relaxed**: the specified one was unsatisfiable. **ADR 0010.**
 6. **`AutoETS` published as a measured wall rather than restricted to levels 1–9.** The brief
    preferred the restriction, but this architecture forecasts bottom-up only; direct
    aggregate-level forecasting is a new code path and a partial-coverage WRMSSE needs its own
@@ -400,7 +452,7 @@ Architectural ones have numbered ADRs in [`docs/adr/`](adr/). The rest:
 
 ---
 
-## 4. BLOCKED — needs owner
+## 4. BLOCKED: needs owner
 
 **Nothing is blocked on credentials.** The dataset is ungated, verified live, and the whole
 pipeline runs with no account, token or licence click-through.
@@ -432,7 +484,7 @@ Ranked by how much they should worry a reader.
 1. **The §0 leakage tripwire is not wired.** `SUSPICIOUS_WRMSSE_BELOW: 0.52` is configured and
    documented but nothing enforces it: no `06_evaluate.py`, no `SUSPICIOUS` banner, no
    `--i-have-audited-this` flag. Today's best score (0.6519) is comfortably above the threshold so
-   it would not have fired anyway — but that is luck, not a control. **Fix this first.**
+   it would not have fired anyway, but that is luck, not a control. **Fix this first.**
 2. **CI has never run.** All three workflow files are written and the commands in them were run
    locally, but `{ubuntu, macos-14, windows} × {3.12, 3.13}` is entirely unverified. Windows in
    particular is untested and the `sys.path` handling is the most likely thing to break there.
@@ -491,12 +543,12 @@ except the push in §4.
 **Resolved.** The four `AGENT-BRIEF §x.y` citations in tracked source (`datasets/panel.py`,
 `datasets/prepare.py`, `pyproject.toml`, `cfg/workflow_m5_full.yaml`) are gone. The *reasoning* in
 each comment was worth keeping and was already self-contained, so only the dangling pointer was
-removed — a reader of the public repo no longer sees a reference to a file they cannot open. The
+removed: a reader of the public repo no longer sees a reference to a file they cannot open. The
 remaining `AGENT-BRIEF` matches in `.gitignore`, `.dockerignore`, `ci.yml` and
 `verify_fresh_clone.sh` are correct: those are the patterns that *keep* it untracked.
 
 **Still open, owner's call:** 25 `(AC #N)` citations across 18 tracked files point at acceptance
-criteria that live in the same untracked brief. Two defensible options — strip them like the above,
+criteria that live in the same untracked brief. Two defensible options: strip them like the above,
 or extract just the criteria list into a tracked `docs/ACCEPTANCE-CRITERIA.md`, which would turn 25
 dangling references into working ones and is arguably a quality signal rather than a scaffolding
 tell. Not decided unilaterally because it touches the "no agent scaffolding in public repos" rule.
@@ -521,19 +573,19 @@ tell. Not decided unilaterally because it touches the "no agent scaffolding in p
 | Diagram-task full pytest | **PASS: 168 passed in 78.56 s** |
 | `bash -n scripts/verify_fresh_clone.sh` | **PASS** |
 | `bash scripts/verify_fresh_clone.sh` (really executed, `1823394`) | **PASS: "fresh clone reproduces the documented quickstart"**: `uv sync --locked`, `make all-synthetic`, artifact checks, AllZeros-is-worst calibration check, synthetic weight parity, renderer refusal of synthetic rows, empty `data/sample` index, no tracked agent scaffolding, then **133 passed, 31 skipped** in 465.0 s. The 31 skips are the tests that need the local M5 download and each states that reason |
-| LightGBM protocol conformance | **PASS: 43 passed** — both LightGBM rows are now really fitted against the synthetic fixture, so `test_same_seed_same_forecast` covers all 13 registered models instead of 11 |
+| LightGBM protocol conformance | **PASS: 43 passed**. Both LightGBM rows are now really fitted against the synthetic fixture, so `test_same_seed_same_forecast` covers all 13 registered models instead of 11 |
 | Conformance suite without the ignored fixture artifacts | **PASS: 43 passed** with `data/synthetic/weights.parquet` and `summing_matrix.npz` moved away, confirming the suite depends only on the seven COMMITTED fixture files |
 | `check_tree.py` (README structure) | **PASS** after `--render` against the new index |
 | Task 28-A focused tests except index guard | **PASS: 22 passed, 1 deselected** |
 | `make all-synthetic PY=.venv/bin/python` | **PASS** |
 | Task 28-B focused leakage/provenance tests | **PASS: 9 passed** |
-| Task 28-B full pytest with `-x` | **FAIL after 83 passed** — pre-existing sandbox-denied StatsForecast multiprocessing (`SC_SEM_NSEMS_MAX`) |
-| Task 28-C focused RED | **2 collection errors** — rescorer module and lossless publisher API absent |
+| Task 28-B full pytest with `-x` | **FAIL after 83 passed**: pre-existing sandbox-denied StatsForecast multiprocessing (`SC_SEM_NSEMS_MAX`) |
+| Task 28-C focused RED | **2 collection errors**: rescorer module and lossless publisher API absent |
 | Task 28-C focused GREEN after review | **PASS: 22 passed** |
 | Task 28-C saved base rows | **PASS: 660/660 full rows carry fold-local weight windows** |
 | Task 28-C coverage labels | **PASS: 1,068/1,068 full rows derive from their own counts** |
 | Task 28-C reconciliation preservation | **PASS: 408/408 keys retained and labeled NOT RECOMPUTABLE** |
-| CI green | **UNVERIFIED** — never run, repo is local-only |
+| CI green | **UNVERIFIED**: never run, repo is local-only |
 | `docker build` | **NOT RUN** |
 
 ---
@@ -544,19 +596,19 @@ Every number below came from `reports/metrics.jsonl` / `reports/compute.jsonl` o
 panel (`cfg/workflow_m5_full.yaml`, `DATASET: m5-full`), seed **1337**, CPU, on Apple Silicon
 (4P+6E cores, 32 GB), CPython 3.12.13.
 
-**Data (stage 00 — 17.9 s wall, 1.70 GB peak RSS)**
+**Data (stage 00: 17.9 s wall, 1.70 GB peak RSS)**
 `rows 59,181,090 · total_units 66,927,173 · zero_rate 0.6800 · 30,490 series · d_1..d_1941`
 `prices_daily 47,735,397 rows · holdout_long 853,720 rows (d_1942..d_1969, zero_rate 0.5527)`
 `13,435 of 30,490 series (44.1%) sold nothing in their first 365 days`
 
-**Hierarchy (stage 01 — 6.6 s wall, 5.76 GB peak RSS, `--verify-aggregation`)**
+**Hierarchy (stage 01: 6.6 s wall, 5.76 GB peak RSS, `--verify-aggregation`)**
 `cardinalities [1,3,10,3,7,9,21,30,70,3049,9147,30490] = 42,840`
 `S: 42,840 x 30,490 CSR, nnz 365,880, data 1,463,520 B`
 `weight parity max abs diff 5.000e-13 · dollar parity 7.78e-08 · every level sums to 1.000000000`
 `weight window d_1914..d_1941, total dollar sales 3,900,976.02`
 `aggregation round-trip exact: True`
 
-**Models — WRMSSE (holdout `d_1942..d_1969` | 4-fold mean ± std)**
+**Models: WRMSSE (holdout `d_1942..d_1969` | 4-fold mean ± std)**
 
 | Model | holdout | 4-fold |
 |---|---|---|
@@ -572,14 +624,14 @@ panel (`cfg/workflow_m5_full.yaml`, `DATASET: m5-full`), seed **1337**, CPU, on 
 | Naive | 1.7520 | 1.5869 ± 0.1294 |
 | AllZeros | 5.3907 | 5.3152 ± 0.0888 |
 
-LightGBM config that produced 0.6519 — `cfg/hp_lightgbm.json`:
+The LightGBM config that produced 0.6519 is `cfg/hp_lightgbm.json`:
 `objective=tweedie, tweedie_variance_power=1.1, learning_rate=0.05, num_leaves=64,
 min_data_in_leaf=100, feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=0.1,
 num_boost_round=300, max_bin=128, num_threads=10`, on a **6,829,760 × 30 float32** design matrix
 from `FEATURES.N_ORIGINS=8`, `ORIGIN_STRIDE=28`. Fit 59.0–102.1 s per fold, peak RSS 4.1 GB.
 
 Classical family fit time, full 30,490 series: **7.8–18.8 s** per fold per method. Note the
-1,000-series probe over-estimated this by ~7× — per-series overhead amortises much better at
+1,000-series probe over-estimated this by ~7×: per-series overhead amortises much better at
 scale. Do not size a stage from a small probe.
 
 **Reconciliation (legacy evidence, not origin-weight rescored)**

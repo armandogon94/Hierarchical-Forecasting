@@ -1,22 +1,22 @@
-# Ports — `Hierarchical-Demand-Forecasting`
+# Ports: `Hierarchical-Demand-Forecasting`
 
 This repo runs **simultaneously** with other projects on one machine. Binding a
 framework default causes a collision that wastes a whole debugging cycle on a non-bug.
 
 | Service | Port | Env var | Bound today? |
 |---|---|---|---|
-| Frontend / web UI | `3280` | `FORECAST_UI_PORT` | **no** — reserved |
-| Backend API | `8280` | `FORECAST_API_PORT` | **no** — reserved |
-| PostgreSQL | `5428` | `FORECAST_PG_PORT` | **no** — reserved |
-| Redis | — | — | not used |
-| MLflow (extra) | `9280` | `MLFLOW_PORT` | **no** — see below |
+| Frontend / web UI | `3280` | `FORECAST_UI_PORT` | **no**: reserved |
+| Backend API | `8280` | `FORECAST_API_PORT` | **no**: reserved |
+| PostgreSQL | `5428` | `FORECAST_PG_PORT` | **no**: reserved |
+| Redis | N/A | N/A | not used |
+| MLflow (extra) | `9280` | `MLFLOW_PORT` | **no**: see below |
 
 ## What this repo actually binds: nothing
 
 This is a Template A (ML research / modeling) repo. It has **no web UI, no API and no
 database** in the committed scope, so **no port is bound at all**. Experiment tracking
-is a poor-man's MLflow — auto-incrementing `runs/run_N/` directories with
-`run_meta.json` — which needs no server.
+is a poor-man's MLflow: auto-incrementing `runs/run_N/` directories with
+`run_meta.json`, which needs no server.
 
 The four ports above are **reserved to this repo** and must not be borrowed by another
 project. If a later slice adds a results dashboard or a serving endpoint, it uses

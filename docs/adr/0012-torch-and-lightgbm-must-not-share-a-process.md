@@ -5,7 +5,7 @@
 
 ## Context
 
-`03_train_gbm.py` died with **exit 139 (SIGSEGV)** — no traceback, no OOM, nothing in the
+`03_train_gbm.py` died with **exit 139 (SIGSEGV)**: no traceback, no OOM, nothing in the
 log after `engine.context`. It cost a full debugging cycle because a silent segfault looks
 like anything: a killed process, a hung stage, a corrupt file.
 
@@ -27,7 +27,7 @@ before LightGBM without anyone intending it.
 
 Two changes, both structural rather than a workaround:
 
-1. `set_seed(seed, include_torch=False)` — torch seeding is **opt-in**. Only the neural
+1. `set_seed(seed, include_torch=False)`: torch seeding is **opt-in**. Only the neural
    stage passes `include_torch=True`, in its own process.
 2. `models/gbm.py` calls `_assert_no_torch_loaded()` before training and raises a named
    `OpenMPConflictError` if `torch` is in `sys.modules`. A silent segfault becomes a

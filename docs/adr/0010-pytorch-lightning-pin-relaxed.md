@@ -16,7 +16,7 @@ The scaffolded `pyproject.toml` pinned `pytorch-lightning>=2.6.5,<3` alongside
 
 ## Decision
 
-Relax to `pytorch-lightning>=2.4,<2.6` — the range `neuralforecast` actually permits — and
+Relax to `pytorch-lightning>=2.4,<2.6`, the range `neuralforecast` actually permits, and
 record the deviation here rather than silently editing a spec-supplied pin.
 
 Every other pinned version in the brief resolved exactly as specified and is confirmed
