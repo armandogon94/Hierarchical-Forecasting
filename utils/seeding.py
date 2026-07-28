@@ -22,7 +22,8 @@ def set_seed(seed: int, *, include_torch: bool = False) -> np.random.Generator:
     exit 139; the same train without torch -> exit 0.
 
     So the GBM stage must never load torch, which means seeding must not load it
-    either. Only ``04_train_deep.py`` passes ``include_torch=True``. ``docs/adr/0012``.
+    either. Only a neural stage, in its own process, passes ``include_torch=True``.
+    ``docs/adr/0012``.
     """
     os.environ.setdefault("PYTHONHASHSEED", str(seed))
     random.seed(seed)

@@ -50,8 +50,8 @@ def _assert_no_torch_loaded() -> None:
         msg = (
             "torch is already imported in this process, and LightGBM will SIGSEGV "
             "(measured: exit 139, no traceback) because both link their own libomp.\n"
-            "Run the GBM stage in its own process: the deep-learning stage is "
-            "04_train_deep.py and must not share an interpreter with 03_train_gbm.py.\n"
+            "Run the GBM stage in its own process: a deep-learning stage must "
+            "never share an interpreter with 03_train_gbm.py.\n"
             "If you called utils.seeding.set_seed(..., include_torch=True), don't."
         )
         raise OpenMPConflictError(msg)

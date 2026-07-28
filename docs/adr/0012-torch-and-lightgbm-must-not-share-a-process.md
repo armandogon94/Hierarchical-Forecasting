@@ -41,9 +41,9 @@ own guard and trades a reproducible crash for silent memory corruption.
 
 ## Consequences
 
-- `make gbm` and `make deep` are separate targets that must never be merged, and the
-  Makefile says why at the `deep` target.
-- This generalises the brief's existing "one device per process" rule from MPS-vs-CPU to
-  "one numerical framework per process", which is the real constraint.
+- The gradient-boosting stage and any future neural stage are separate processes that
+  must never be merged into one interpreter.
+- This generalises the "one device per process" rule from MPS-vs-CPU to "one numerical
+  framework per process", which is the real constraint.
 - Any future stage combining a torch model with a LightGBM model has to communicate
   through files on disk, not through one interpreter.

@@ -98,7 +98,7 @@ the wrong window. A verification that can only ever pass verifies nothing.
 | AutoETS | classical | none |  | |  | |  | | *not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
 | LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
-| N-HiTS | neural | none |  | |  | |  | | *not run; see docs/PROGRESS.md; slice 6 not reached* |
+| N-HiTS | neural | none |  | |  | |  | | *not run: the neural stage is not implemented; see docs/PROGRESS.md* |
 <!-- /TABLE:headline -->
 
 ### Why each model ranked where it did
@@ -241,7 +241,8 @@ the repo it replaces published a fabricated one.
 5. **`MinT(shrink)` and `AutoETS` were not run**, each with its measured wall (14.7 GB and
    ≈2.9 h respectively). Neither is claimed to be worse: they are **unmeasured**, which is a
    different statement.
-6. **No neural row.** Slice 6 was not reached. The cell is empty rather than estimated.
+6. **No neural row.** The N-HiTS stage is not implemented. The cell is empty rather than
+   estimated.
 
 ---
 

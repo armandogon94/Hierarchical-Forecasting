@@ -16,8 +16,8 @@ credibility more effectively than having no neural row at all.
 
 - `MODEL.ACCELERATOR: cpu` in every committed config; `FORECAST_ACCELERATOR=cpu` is
   exported by the Makefile and pinned in CI and Docker.
-- MPS may be used **only** by `scripts/bench_device.py`, whose output is a device
-  comparison, never a results-table row.
+- MPS may be used **only** by a local device benchmark, whose output is a device
+  comparison, never a results-table row. That benchmark is not implemented.
 - The published neural number, if and when one exists, is the CPU one.
 
 Calibration from the owner's measured hardware facts (do not re-benchmark): MPS beats CPU

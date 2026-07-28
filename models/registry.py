@@ -84,7 +84,7 @@ def load_all_models(*, include_deep: bool = False) -> list[str]:
         try:
             importlib.import_module(name)
         except ModuleNotFoundError as exc:
-            # models/deep.py is optional (slice 6). A missing OPTIONAL module is
+            # models/deep.py is optional and not implemented. A missing OPTIONAL module is
             # tolerable; a missing required one is not, so re-raise unless it is the
             # module itself that is absent.
             if exc.name != name:

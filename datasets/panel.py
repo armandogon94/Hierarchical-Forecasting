@@ -34,7 +34,7 @@ def scan_sales_long(cfg: WorkflowConfig) -> pl.LazyFrame:
 
 
 def scan_holdout_long(cfg: WorkflowConfig) -> pl.LazyFrame:
-    """The holdout actuals (``d_1942..d_1969``). Only ``06_evaluate.py`` may open this."""
+    """The holdout actuals (``d_1942..d_1969``). Only the scorer may open this."""
     return pl.scan_parquet(Path(cfg.DATA.INTERIM_DIR) / "holdout_long.parquet")
 
 

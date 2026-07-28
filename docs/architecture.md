@@ -22,7 +22,7 @@ flowchart TD
     B -->|05_reconcile| C[("coherent forecasts<br/>assert ||S y_b -<br/>y_a||inf < 1e-6")]
     W --> E
     H --> E
-    C -->|06 evaluate| E[("reports/metrics.jsonl")]
+    C -->|evaluate| E[("reports/metrics.jsonl")]
     E -->|"CI-verified,<br/>never hand-typed"| R["README.md tables"]
     E --> F["reports/figures/"]
     W:::ok

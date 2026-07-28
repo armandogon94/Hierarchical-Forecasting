@@ -6,8 +6,8 @@ Polars is eager by default and would OOM where DuckDB spills.
 After this stage nothing ever holds the whole panel in Python again.
 
 Leak safety by construction: the holdout actuals (``d_1942..d_1969``) are written to
-a SEPARATE file that only ``06_evaluate.py`` opens. A feature builder physically
-cannot read them from ``sales_long.parquet``.
+a SEPARATE file that only ``hierarchy.aggregate.actuals_panel`` opens, on the scoring
+path. A feature builder physically cannot read them from ``sales_long.parquet``.
 """
 
 from __future__ import annotations

@@ -12,7 +12,6 @@ CFG        ?= cfg/workflow_m5_full.yaml
 CFG_SAMPLE ?= cfg/workflow_m5_sample.yaml
 CFG_SYNTHETIC ?= cfg/workflow_synthetic.yaml
 HP_GBM     ?= cfg/hp_lightgbm.json
-HP_NHITS   ?= cfg/hp_nhits.json
 PY         ?= uv run python
 MMDC       ?= npx --yes @mermaid-js/mermaid-cli@11.16.0
 
@@ -22,10 +21,10 @@ export FORECAST_ACCELERATOR ?= cpu
 # Without this an unimplemented MPS op raises NotImplementedError mid-epoch.
 export PYTORCH_ENABLE_MPS_FALLBACK ?= 1
 
-.PHONY: help setup data sample synthetic hierarchy backtest classical gbm deep reconcile \
+.PHONY: help setup data sample synthetic hierarchy backtest classical gbm reconcile \
         report figures diagrams diagrams-check test test-fast lint format types verify all \
         all-sample all-synthetic \
-        clean-raw clean-runs bench-device
+        clean-raw clean-runs
 
 help:  ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -63,9 +62,6 @@ classical:  ## Croston family / ADIDA / IMAPA / TSB
 gbm:  ## Global LightGBM, Tweedie objective, direct + recursive
 	$(PY) 03_train_gbm.py -c $(CFG) -p $(HP_GBM)
 
-deep:  ## Global N-HiTS. SEPARATE PROCESS: torch + LightGBM together = SIGSEGV (ADR 0012)
-	$(PY) 04_train_deep.py -c $(CFG) -p $(HP_NHITS)
-
 reconcile:  ## Apply every reconciler to the saved base forecasts
 	$(PY) 05_reconcile.py -c $(CFG)
 
@@ -84,9 +80,6 @@ diagrams:  ## Render every committed Mermaid SVG
 
 diagrams-check:  ## Fail when rendered Mermaid text crosses its containing shape
 	MMDC_BIN="$(MMDC)" $(PY) scripts/check_diagram_text.py
-
-bench-device:  ## MPS vs CPU wall time + peak RSS (local only; never a published row)
-	$(PY) scripts/bench_device.py
 
 # ── quality gates ────────────────────────────────────────────────────────────
 
