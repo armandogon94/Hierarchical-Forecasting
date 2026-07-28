@@ -1,6 +1,6 @@
 # Origin-correct rolling-fold rescore
 
-**Status:** VERIFIED locally on 2026-07-25; Git commit blocked by read-only `.git`.
+**Status:** implemented, verified and committed.
 
 ## Objective and user journey
 
@@ -73,8 +73,8 @@ wc -l reports/*.jsonl runs/run_*/metrics.jsonl
 - The full-M5 published report retains all reconciliation keys it had before
   publication.
 - Every published coverage value equals the derived label for that row.
-- The final handoff reports every changed full-M5 base headline, four-fold model
-  means, ranking impact, and every non-recomputable row with its artifact-based reason.
+- The change report records every altered full-M5 base headline, the four-fold model
+  means, the ranking impact, and every non-recomputable row with its artifact-based reason.
 - `pytest`, `ruff check`, `ruff format --check`, and configured strict mypy are run and
   their unedited terminal summaries are reported.
 
@@ -85,7 +85,7 @@ wc -l reports/*.jsonl runs/run_*/metrics.jsonl
 | OW-1 | Lock metric-row, coverage, and publication contracts with RED tests | verified | 1 | `tests/backtest/`, `tests/scripts/` |
 | OW-2 | Implement shared row contract, rescorer, and lossless publisher | verified | 2 | `backtest/engine.py`, `reconciliation/run.py`, `scripts/` |
 | OW-3 | Rescore and republish full/sample/synthetic evidence | verified | 3 | ignored `runs/`, committed `reports/` |
-| OW-4 | Review, full gates, truth-sync, and commits | blocked | 4 | tests, `docs/PROGRESS.md`, Git |
+| OW-4 | Review, full gates, truth-sync, and commits | verified | 4 | tests, `docs/PROGRESS.md`, Git |
 
 ## TDD, verification, and recovery
 
@@ -110,5 +110,3 @@ wc -l reports/*.jsonl runs/run_*/metrics.jsonl
   explicit NOT RECOMPUTABLE precision warning when an unchanged holdout differs.
 - No reconciled forecast arrays exist. All 408 preserved full-M5 reconciliation
   level rows are labeled NOT RECOMPUTABLE and hidden from human-facing numeric tables.
-- The managed filesystem rejects `.git/index.lock`, so the locally verified changes
-  cannot be staged or committed in this session.
