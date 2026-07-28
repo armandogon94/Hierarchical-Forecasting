@@ -6,10 +6,10 @@ JSONL as a straight-through one -- ``tests/backtest/test_engine_restart.py``).
 
 **Two output files on purpose.**
 ``reports/metrics.jsonl`` carries only the DETERMINISTIC payload -- scores, counts,
-provenance -- so two runs at seed 1337 on one commit produce byte-identical output
-(AC #18). ``reports/compute.jsonl`` carries wall times and peak RSS, which are
-physically not reproducible byte-for-byte. Splitting them is how both guarantees can
-be true at once; pretending a timing is deterministic would make AC #18 a lie.
+provenance -- so two runs at seed 1337 on one commit produce byte-identical output.
+``reports/compute.jsonl`` carries wall times and peak RSS, which are physically not
+reproducible byte-for-byte. Splitting them is how both guarantees can be true at
+once; pretending a timing is deterministic would make the byte-identical claim a lie.
 See docs/adr/0009.
 """
 

@@ -1,6 +1,6 @@
 """Peak-RSS sampling and a HARD memory guard.
 
-AC #11: peak resident memory of ``make all`` never exceeds 20 GB, and a run that
+The budget: peak resident memory of ``make all`` never exceeds 20 GB, and a run that
 crosses the ceiling aborts with a NAMED exception rather than letting macOS swap.
 """
 

@@ -1,7 +1,7 @@
 """Bottom panel -> all 42,840 series, by sparse matmul, in EXACT integer arithmetic.
 
 Unit sales are counts. Aggregating them is integer addition, so the test asserts
-integer EQUALITY on all 12,350 non-bottom series for all 1,941 days (AC #5), not
+integer EQUALITY on all 12,350 non-bottom series for all 1,941 days, not
 ``allclose``. Any float creeping in here would make that test unpassable and would
 be hiding a real bug.
 """

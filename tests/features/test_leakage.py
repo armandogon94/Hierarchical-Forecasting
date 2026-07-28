@@ -1,4 +1,4 @@
-"""AC #8 -- the leakage sentinel. The test that makes every other number believable."""
+"""The leakage sentinel. The test that makes every other number believable."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def test_the_sentinel_would_catch_a_deliberately_leaky_feature() -> None:
 
 @pytest.mark.parametrize("cutoff", CUTOFFS)
 def test_train_and_test_windows_never_touch(cutoff: int) -> None:
-    """AC #8, second half, restated at the fold level for all five splits."""
+    """The train/test separation, restated at the fold level for all five splits."""
     cfg = load_workflow("cfg/workflow_m5_full.yaml")
     fold = next(f for f in RollingOrigin.from_config(cfg).folds() if f.train_end == cutoff)
     assert max(fold.train_days) < min(fold.test_days)

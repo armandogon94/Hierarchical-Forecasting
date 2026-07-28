@@ -1,6 +1,6 @@
 """``run_meta.json`` -- the provenance record that makes a number citable.
 
-AC #17: every run directory carries the git SHA, the dirty flag, a UTC timestamp,
+Every run directory carries the git SHA, the dirty flag, a UTC timestamp,
 the resolved config, library versions, the platform string and the accelerator.
 A number without one of these is not a result, it is a rumour.
 """

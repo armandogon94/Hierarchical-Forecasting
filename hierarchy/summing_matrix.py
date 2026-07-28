@@ -3,7 +3,7 @@
 Dense this would be 42,840 x 30,490 x 4 B = **5.2 GB**. Sparse it is 1.5 MB of data
 plus indices. Every bottom series belongs to exactly one series per level, so ``nnz``
 is exactly ``12 x 30,490 = 365,880`` -- a structural invariant, not an estimate, and
-a test asserts it (AC #4). Densifying anywhere fails the suite.
+a test asserts it. Densifying anywhere fails the suite.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import scipy.sparse as sp
 from cfg.schema import HierarchyConfig
 from hierarchy.spec import HierarchySpec, _keys_for_level
 
-# int32, not int8: the aggregation must be EXACT integer arithmetic (AC #5) and the
+# int32, not int8: the aggregation must be EXACT integer arithmetic and the
 # products go into a 32-bit accumulator. 365,880 x 4 B = 1.46 MB, far under the
 # 10 MB budget the test enforces.
 S_DTYPE = np.int32
@@ -95,7 +95,7 @@ def bottom_block(s: sp.csr_matrix, spec: HierarchySpec) -> sp.csr_matrix:
 def as_float(s: sp.csr_matrix) -> sp.csr_matrix:
     """A float64 view for the linear-algebra boundary (``hierarchicalforecast``).
 
-    Kept explicit so nobody accidentally does float arithmetic where AC #5 demands
-    exact integers.
+    Kept explicit so nobody accidentally does float arithmetic where the aggregation
+    demands exact integers.
     """
     return s.astype(np.float64)

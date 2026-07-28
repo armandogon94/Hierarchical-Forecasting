@@ -2,7 +2,7 @@
 # Build it with `make data && make sample`; `make all-sample` remains a local workflow.
 #
 # Numbers produced from this config carry DATASET: m5-sample and are REFUSED by
-# scripts/check_results_table.py (AC #16). They exist to prove the pipeline runs,
+# scripts/check_results_table.py. They exist to prove the pipeline runs,
 # never to make a claim.
 
 DATA:

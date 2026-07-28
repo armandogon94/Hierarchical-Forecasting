@@ -5,7 +5,7 @@
 
 ## Context
 
-The brief asks for six reconcilers including `TopDown(forecast_proportions)` and
+The plan called for six reconcilers including `TopDown(forecast_proportions)` and
 `MiddleOut`. Both were implemented and both were **refused by the library**:
 
     ValueError: Top-down reconciliation requires strictly hierarchical structures.

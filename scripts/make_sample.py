@@ -7,7 +7,7 @@ development after ``make data && make sample``. ``MANIFEST.json`` records exactl
 it was derived plus its own sha256.
 
 Numbers produced from this fixture are labelled ``m5-sample`` and are REFUSED by
-``scripts/check_results_table.py`` (AC #16). It proves the pipeline runs. It never
+``scripts/check_results_table.py``. It proves the pipeline runs. It never
 makes a claim.
 
 Days are REBASED to ``d_1..d_800`` so the fixture is self-contained: nothing in the

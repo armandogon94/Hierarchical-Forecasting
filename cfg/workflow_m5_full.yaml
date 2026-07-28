@@ -19,14 +19,14 @@ DATA:
 HIERARCHY:
   SPEC_FILE: cfg/hierarchy_m5.yaml
   WEIGHT_WINDOW_DAYS: 28        # dollar sales over the LAST 28 TRAINING days (d_1914..d_1941)
-  WEIGHT_PARITY_ATOL: 1.0e-6    # AC #3
+  WEIGHT_PARITY_ATOL: 1.0e-6    # blocking gate, see docs/adr/0002
 
 BACKTEST:
   HORIZON: 28
   ROLLING_CUTOFFS: [1829, 1857, 1885, 1913]
   HOLDOUT_CUTOFF: 1941          # train d_1..d_1941, test d_1942..d_1969
   HOLDOUT_NAME: holdout
-  PER_MODEL_BUDGET_S: 1500      # 25 min hard per-stage cap (Appendix A5.1)
+  PER_MODEL_BUDGET_S: 1500      # 25 min hard per-stage cap
 
 FEATURES:
   N_ORIGINS: 8       # historical origins stacked into the LightGBM training frame
@@ -39,8 +39,8 @@ MODEL:
 
 RECONCILIATION:
   METHODS: [BottomUp, TopDown, MiddleOut, MinTrace-ols, MinTrace-wls_struct, MinTrace-wls_var]
-  COHERENCE_ATOL: 1.0e-6        # AC #9
-  MEMORY_CEILING_GB: 20.0       # AC #11
+  COHERENCE_ATOL: 1.0e-6        # asserted at runtime, every model x method
+  MEMORY_CEILING_GB: 20.0       # utils/resources.py aborts a run that crosses it
   REDUCED_LEVELS: [1, 2, 3, 9]  # the 84-series fallback hierarchy for MinT(shrink)
 
 RESULTS:

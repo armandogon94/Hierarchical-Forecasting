@@ -1,4 +1,4 @@
-"""AC #6 -- the leading-zero mask, and PROOF that it is load-bearing rather than decorative."""
+"""The leading-zero mask, and PROOF that it is load-bearing rather than decorative."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def test_365_leading_zeros_are_excluded_from_the_denominator() -> None:
 
 
 def test_including_the_leading_zeros_CHANGES_the_result() -> None:
-    """The second, more important half of AC #6.
+    """The second, more important half of the launch-mask requirement.
 
     A mask that does not change the answer is decoration. Unmasked, the 364 zero
     differences are averaged in and the denominator collapses toward zero -- which

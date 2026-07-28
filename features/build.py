@@ -8,7 +8,7 @@ Why this shape rather than the usual 59 M-row long panel with shifted lags: it m
 the leakage guarantee mechanical. A row's series features are a pure function of a
 matrix slice that ENDS at the origin, so proving no future leaks in is a matter of
 checking one slice bound, not auditing dozens of ``shift()`` calls. The leakage test
-(AC #8) then verifies it empirically by spiking every post-cutoff day with 1e6 and
+then verifies it empirically by spiking every post-cutoff day with 1e6 and
 asserting every feature column is bit-identical.
 """
 

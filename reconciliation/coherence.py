@@ -1,7 +1,7 @@
 """Coherence assertion -- run at RUNTIME for every reconciler x model, not just in tests.
 
 A hierarchical forecast is coherent when the aggregate rows are exactly what you get
-by summing the bottom rows through ``S``. AC #9 requires
+by summing the bottom rows through ``S``. This module requires
 ``||S @ ytilde_bottom - ytilde_agg||_inf < 1e-6``, checked in code on every
 combination, because a reconciler that quietly returns incoherent output is worse
 than one that raises: the score still comes out, and it looks fine.

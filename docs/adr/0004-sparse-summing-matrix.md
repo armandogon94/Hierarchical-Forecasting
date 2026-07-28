@@ -21,7 +21,7 @@ rather than trusted:
 - all data values are 1
 - `S.data.nbytes == 1,463,520 B` (1.4 MB), asserted under 10 MB
 
-int32 rather than int8 because AC #5 requires the aggregation to be **exact integer
+int32 rather than int8 because the aggregation must be **exact integer
 arithmetic**, asserted with `==` and not `allclose`. A float `S` would make that
 unenforceable. `as_float()` is an explicit, named conversion at the linear-algebra
 boundary so nobody drifts into float arithmetic silently.

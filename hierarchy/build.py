@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--verify-aggregation",
         action="store_true",
-        help="also prove S reproduces every non-bottom series exactly (AC #5); ~30 s, 600 MB",
+        help="also prove S reproduces every non-bottom series exactly; ~30 s, 600 MB",
     )
     args = ap.parse_args(argv)
 

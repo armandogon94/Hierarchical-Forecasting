@@ -138,7 +138,7 @@ def test_forecasts_are_non_negative(
 def test_same_seed_same_forecast(
     name: str, panel: np.ndarray, feature_context: tuple[Any, np.ndarray]
 ) -> None:
-    """AC #18 at the model level: identical inputs and seed -> identical output."""
+    """Determinism at the model level: identical inputs and seed -> identical output."""
     a, y = fit_ready(name, panel, feature_context)
     b, _ = fit_ready(name, panel, feature_context)
     a.fit(y, cutoff=y.shape[1])

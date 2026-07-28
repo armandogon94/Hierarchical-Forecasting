@@ -14,7 +14,7 @@ model is just worse".
 
 Either way the number is wrong, which is why this module computes the masked
 denominator *and* exposes the unmasked one -- so a test can prove the mask actually
-changes the answer rather than being decorative (AC #6).
+changes the answer rather than being decorative.
 
 TRAIN-ONLY, always. The denominator never sees a test day.
 """

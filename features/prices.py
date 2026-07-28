@@ -4,8 +4,8 @@ Like the calendar, ``sell_prices.csv`` covers the forecast window: Walmart set t
 price before the week began, so a future price is known at forecast time. Standard M5
 practice, not leakage. No sales figure is read here.
 
-SCOPE NOTE (published in the README limitations rather than buried): the brief asks
-for price rank within department. Computing a per-day within-department rank over the
+SCOPE NOTE (published in the README limitations rather than buried): price rank within
+department is not implemented. Computing a per-day within-department rank over the
 47.7 M-row daily price table costs more than the feature is worth at this budget, so
 this module ships price LEVEL, price MOMENTUM (vs the item's own trailing mean) and
 WEEKS-SINCE-CHANGE, and the rank is listed as future work. Saying so is the point --

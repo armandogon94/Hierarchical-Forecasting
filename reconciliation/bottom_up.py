@@ -4,7 +4,7 @@ Thirty lines that exist so the library can be checked against something. If our
 implementation and ``hierarchicalforecast.BottomUp`` agree to 1e-9 on the full
 42,840-series hierarchy, then our ``S``, our row ordering and our bottom-block
 identification are all consistent with the library's -- which is a far stronger
-statement than "the library ran without raising" (AC #10).
+statement than "the library ran without raising".
 
 Bottom-up is the trivial reconciler: discard every aggregate forecast and re-derive
 it by summing the bottom level. Note what that implies for this project -- a GLOBAL

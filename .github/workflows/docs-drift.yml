@@ -43,7 +43,7 @@ jobs:
           echo "OK: a hand-edited digit fails the check."
           cp /tmp/README.orig README.md
 
-      - name: No fixture row may reach a results table (AC #16)
+      - name: No fixture row may reach a results table
         run: |
           if grep -Eq '"dataset":"(m5-sample|synthetic)"' reports/metrics.jsonl; then
             echo "FAIL: reports/metrics.jsonl contains fixture rows"; exit 1

@@ -1,10 +1,9 @@
 #!/usr/bin/env python
 """Regenerate every committed figure from ``reports/metrics.jsonl``.
 
-Appendix A2: this is a Template A repo with no UI, so the visual proof is FIGURES, not
-browser screenshots, but the same rule applies. Every image in the README is produced by
-this script from the metrics file, so it is **regenerable, not a hand-captured one-off**.
-Wired to ``make figures``.
+This project has no UI, so the visual proof is FIGURES rather than browser screenshots.
+Every image in the README is produced by this script from the metrics file, so it is
+**regenerable, not a hand-captured one-off**. Wired to ``make figures``.
 
 Figures rendered from either fixture dataset are captioned
 ``fixture data: illustrative only, not a result`` directly on the axes, so a screenshot

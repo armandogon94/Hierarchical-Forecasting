@@ -1,4 +1,4 @@
-"""AC #3 -- the weight-parity gate. This is the test the whole project rests on.
+"""The weight-parity gate. This is the test the whole project rests on.
 
 If it fails, every WRMSSE in the repo is meaningless and no other test result matters.
 """
@@ -62,8 +62,8 @@ def test_weights_are_nonnegative_and_sum_to_twelve(parity: tuple) -> None:
 def test_the_wrong_weights_file_would_not_pass(parity: tuple) -> None:
     """weights_validation.csv is a DIFFERENT window and must not silently substitute.
 
-    Named in the brief as one of three causes of a falsely good holdout score, so it
-    gets an explicit test rather than a comment.
+    One of three known causes of a falsely good holdout score, so it gets an explicit
+    test rather than a comment.
     """
     from hierarchy.weights import verify_against_official
 

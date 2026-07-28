@@ -1,4 +1,4 @@
-"""AC #5 -- aggregation is EXACT integer arithmetic, asserted with ``==`` not ``allclose``."""
+"""Aggregation is EXACT integer arithmetic, asserted with ``==`` and not ``allclose``."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def test_aggregate_refuses_float_input(
 
 @needs_full_data
 def test_full_m5_aggregation_reproduces_every_nonbottom_series_exactly() -> None:
-    """All 12,350 non-bottom series, all 1,941 days, integer equality (AC #5).
+    """All 12,350 non-bottom series, all 1,941 days, integer equality.
 
     Verified by construction and by the grand-total identity at every level: if any
     of the 12,350 aggregate rows had a wrong member set, its level's column sums

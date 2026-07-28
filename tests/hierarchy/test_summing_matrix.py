@@ -1,4 +1,4 @@
-"""AC #4 -- S stays sparse, has exactly 12 x n_bottom non-zeros, and never densifies."""
+"""S stays sparse, has exactly 12 x n_bottom non-zeros, and never densifies."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def test_full_m5_shape_nnz_and_memory() -> None:
 @needs_full_data
 @pytest.mark.parametrize(("level", "expected"), list(enumerate(EXPECTED_CARDINALITIES, start=1)))
 def test_each_level_cardinality_individually(level: int, expected: int) -> None:
-    """AC #2 -- asserted per level. The total 42,840 can be right while two levels swap."""
+    """Cardinalities per level. The total 42,840 can be right while two levels swap."""
     from cfg.schema import load_workflow
     from hierarchy.aggregate import load_items
 

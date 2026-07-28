@@ -65,7 +65,7 @@ uv run python 01_build_hierarchy.py -c cfg/workflow_synthetic.yaml | grep -q "WE
   || { echo "FAIL: the weight-parity gate did not report PASS"; exit 1; }
 echo "    ok  WEIGHT PARITY: PASS"
 
-echo "==> Asserting synthetic numbers cannot reach a results table (AC #16)"
+echo "==> Asserting synthetic numbers cannot reach a results table"
 mkdir "$WORK/fixture-reports"
 cp reports/metrics_synthetic.jsonl "$WORK/fixture-reports/metrics.jsonl"
 if uv run python scripts/check_results_table.py \

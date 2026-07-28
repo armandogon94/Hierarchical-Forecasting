@@ -8,7 +8,7 @@ a hand-typed digit mechanically impossible to keep: the tables live between
 ``--check`` exits non-zero if what is on disk differs from what the data produces.
 
 Two hard refusals:
-- Any row whose ``dataset`` is not ``m5-full`` is REJECTED (AC #16). M5-sample and
+- Any row whose ``dataset`` is not ``m5-full`` is REJECTED. M5-sample and
   synthetic-fixture numbers cannot reach a results table even by accident.
 - Any externally cited figure must carry both ``WARNING: unverified`` and a URL.
 
@@ -76,7 +76,7 @@ FAMILY = {
 NOT_RUN: dict[str, str] = {
     "AutoETS": "not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, "
     "7× the 25-min stage budget",
-    "N-HiTS": "not run; see docs/PROGRESS.md; slice 6 not reached",
+    "N-HiTS": "not run: the neural stage is not implemented; see docs/PROGRESS.md",
 }
 
 LEVEL_NAMES = {
@@ -119,7 +119,7 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
         msg = (
             f"{len(bad)} of {len(rows)} rows in {path} have dataset {datasets}, "
             f"expected {REQUIRED_DATASET!r}. Fixture numbers "
-            f"({sorted(FORBIDDEN_FIXTURE_DATASETS)}) must never reach a results table (AC #16)."
+            f"({sorted(FORBIDDEN_FIXTURE_DATASETS)}) must never reach a results table."
         )
         raise FixtureDataInTableError(msg)
     return [r for r in rows if r.get("dataset") == REQUIRED_DATASET]

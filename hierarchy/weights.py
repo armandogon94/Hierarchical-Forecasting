@@ -9,7 +9,7 @@ This module exists so the metric is verifiable rather than assumed. Recomputing 
 42,840 weights and agreeing with Walmart's published ``weights_evaluation.csv`` to
 1e-6 is the only evidence that our series ordering, our key construction and our
 window are all simultaneously right. A wrong metric silently invalidates every other
-number in the repo, so this is a BLOCKING gate (AC #3, docs/adr/0002).
+number in the repo, so this is a BLOCKING gate (docs/adr/0002).
 
 MEASURED, 2026-07-25: the window is ``d_1914..d_1941`` and total dollar sales over it
 is 3,900,976.02, matching the official file's per-level ``Dollar_Sales`` total.

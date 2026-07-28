@@ -66,7 +66,7 @@ class AllZeros(_BottomForecaster):
 
     Not a joke row: 68.0% of M5 daily observations are exactly zero (measured), so
     all-zeros is a genuinely competitive-looking predictor and its WRMSSE is the fixed
-    reference point that proves the metric is calibrated (AC #7).
+    reference point that proves the metric is calibrated.
     """
 
     _name = "AllZeros"

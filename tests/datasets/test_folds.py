@@ -25,7 +25,7 @@ def test_holdout_is_the_exact_m5_private_leaderboard_window() -> None:
 
 @pytest.mark.parametrize("cutoff", [1829, 1857, 1885, 1913, 1941])
 def test_max_train_day_is_strictly_before_min_test_day(cutoff: int) -> None:
-    """AC #8, second half -- asserted for all five splits."""
+    """No train day may reach the test window, asserted for all five splits."""
     fold = Fold(name="f", train_end=cutoff, horizon=28)
     fold.validate()
     assert max(fold.train_days) < min(fold.test_days)

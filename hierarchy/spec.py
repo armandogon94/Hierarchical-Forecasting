@@ -18,7 +18,7 @@ import polars as pl
 
 from cfg.schema import HierarchyConfig, LevelSpecModel, load_hierarchy_config
 
-# The verified cardinalities. A test asserts each one INDIVIDUALLY (AC #2) --
+# The verified cardinalities. A test asserts each one INDIVIDUALLY:
 # the total 42,840 can be right while two levels are swapped.
 EXPECTED_CARDINALITIES: tuple[int, ...] = (1, 3, 10, 3, 7, 9, 21, 30, 70, 3049, 9147, 30490)
 N_SERIES_TOTAL = 42_840

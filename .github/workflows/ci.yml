@@ -69,7 +69,7 @@ jobs:
       - name: make all-synthetic (no network, no credentials)
         run: uv run make all-synthetic
 
-      - name: AC #16 -- neither fixture dataset can reach a results table
+      - name: Neither fixture dataset can reach a results table
         run: |
           mkdir fixture-reports
           cp reports/metrics_synthetic.jsonl fixture-reports/metrics.jsonl
@@ -93,7 +93,7 @@ jobs:
         run: docker run --rm -e FORECAST_ACCELERATOR=cpu hdf:ci make all-synthetic
 
   verify-fresh-clone:
-    name: fresh-clone verifier (Appendix A4.4)
+    name: fresh-clone verifier
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -104,7 +104,7 @@ jobs:
       - run: bash scripts/verify_fresh_clone.sh
 
   no-large-files:
-    name: repo hygiene (AC #22)
+    name: repo hygiene
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -68,8 +68,8 @@ def resolve_run(spec: str | Path) -> Path:
 def append_jsonl(path: str | Path, rows: list[dict[str, Any]]) -> None:
     """Append rows to a JSONL file with SORTED KEYS and fixed float formatting.
 
-    Sorted keys plus a deterministic row order is what makes AC #18 (byte-identical
-    ``metrics.jsonl`` across two runs at seed 1337) achievable at all.
+    Sorted keys plus a deterministic row order is what makes a byte-identical
+    ``metrics.jsonl`` across two runs at seed 1337 achievable at all.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
