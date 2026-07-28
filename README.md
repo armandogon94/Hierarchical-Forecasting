@@ -1,7 +1,7 @@
 # Hierarchical Demand Forecasting: Coherent forecasts across Walmart's 12-level M5 hierarchy
 
-[![CI](https://github.com/armandogonzalez/Hierarchical-Demand-Forecasting/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-[![docs-drift](https://github.com/armandogonzalez/Hierarchical-Demand-Forecasting/actions/workflows/docs-drift.yml/badge.svg)](.github/workflows/docs-drift.yml)
+[![CI](https://github.com/armandogon94/Hierarchical-Forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/armandogon94/Hierarchical-Forecasting/actions/workflows/ci.yml)
+[![docs-drift](https://github.com/armandogon94/Hierarchical-Forecasting/actions/workflows/docs-drift.yml/badge.svg)](https://github.com/armandogon94/Hierarchical-Forecasting/actions/workflows/docs-drift.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -66,7 +66,7 @@ nothing left for a reconciler to fix.**
 | AutoETS | classical | none |  | |  | |  | | *not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
 | LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
-| N-HiTS | neural | none |  | |  | |  | | *not run; see docs/PROGRESS.md; slice 6 not reached* |
+| N-HiTS | neural | none |  | |  | |  | | *not run: the neural stage is not implemented; see docs/PROGRESS.md* |
 <!-- /TABLE:headline -->
 
 <img src="reports/figures/fold_spread.png" width="820" alt="Log-scale comparison of holdout WRMSSE against the 4-fold rolling-origin mean and standard deviation for every measured model.">
@@ -116,7 +116,7 @@ flowchart TD
     B -->|05_reconcile| C[("coherent forecasts<br/>assert ||S y_b -<br/>y_a||inf < 1e-6")]
     W --> E
     H --> E
-    C -->|06 evaluate| E[("reports/metrics.jsonl")]
+    C -->|evaluate| E[("reports/metrics.jsonl")]
     E -->|"CI-verified,<br/>never hand-typed"| R["README.md tables"]
     E --> F["reports/figures/"]
     W:::ok
@@ -209,7 +209,7 @@ mathematically inapplicable here. This project forecasts at the bottom and aggre
 
 <!-- TABLE:tree -->
 ```text
-Hierarchical-Demand-Forecasting/
+Hierarchical-Forecasting/
 ├── .dockerignore
 ├── .gitignore
 ├── .pre-commit-config.yaml
@@ -371,6 +371,10 @@ Hierarchical-Demand-Forecasting/
 ## Quickstart
 
 ```bash
+# 0. Clone.
+git clone https://github.com/armandogon94/Hierarchical-Forecasting.git
+cd Hierarchical-Forecasting
+
 # 1. Environment. Exact resolution from the committed lockfile.
 uv sync --locked
 brew install libomp          # macOS only: the lightgbm arm64 wheel needs it
@@ -667,8 +671,8 @@ undocumented suppressions. Tests mirror the source tree. Selected tests:
 | `models/test_protocol_conformance.py` | every registered model satisfies the Protocol; an unknown name raises `KeyError` listing what exists |
 | `datasets/test_folds.py` | `max(train) < min(test)` for all 5 splits; and greps `folds.py` to prove it imports no data library at all |
 
-CI runs lint + types + tests on `{ubuntu, macos-14, windows} × {3.12, 3.13}`, the sample smoke
-pipeline, a Docker build, repo-hygiene checks, and `scripts/verify_fresh_clone.sh`.
+CI runs lint + types + tests on `{ubuntu, macos-14, windows} × {3.12, 3.13}`, the synthetic
+smoke pipeline, a Docker build, repo-hygiene checks, and `scripts/verify_fresh_clone.sh`.
 
 ---
 
@@ -695,8 +699,8 @@ pipeline, a Docker build, repo-hygiene checks, and `scripts/verify_fresh_clone.s
 - **Price rank within department is not implemented.** `features/prices.py` ships price level,
   momentum and weeks-since-change; the within-department rank over a 47.7 M-row daily price
   table costs more than the feature is worth at this budget.
-- **No neural row.** Slice 6 (N-HiTS plus an MPS-vs-CPU benchmark) was not reached; see
-  [`docs/PROGRESS.md`](docs/PROGRESS.md).
+- **No neural row.** The N-HiTS stage and the MPS-vs-CPU benchmark are not implemented; the
+  cell carries that reason instead of an estimate. See [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ---
 

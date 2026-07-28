@@ -57,7 +57,7 @@ dependencies = [
     # NOTE: torch.nn.MultiheadAttention STALLS on MPS in 2.13.0 (verified). Use
     # torch.nn.functional.scaled_dot_product_attention instead.
     "torch>=2.13.0",
-    # NOTE (ADR 0011): the brief pinned pytorch-lightning>=2.6.5, which is
+    # NOTE (ADR 0010): pytorch-lightning>=2.6.5 was planned and is
     # UNSATISFIABLE: neuralforecast 3.2.0 (the pinned version) caps
     # pytorch-lightning<2.6.0. Measured `uv sync` failure, 2026-07-25. Relaxed
     # to the range neuralforecast actually permits.
@@ -72,10 +72,15 @@ dependencies = [
     "matplotlib>=3.9",
 ]
 
+[project.urls]
+Homepage = "https://github.com/armandogon94/Hierarchical-Forecasting"
+Repository = "https://github.com/armandogon94/Hierarchical-Forecasting"
+Issues = "https://github.com/armandogon94/Hierarchical-Forecasting/issues"
+
 [project.optional-dependencies]
-# Slice 8 is OPTIONAL and CUTTABLE. Kept out of the default install so a cut
-# slice costs nothing. Resolve the exact HF repo id from the chronos-forecasting
-# README at build time; never hardcode it from memory.
+# The zero-shot foundation-model stage is optional and is not implemented. Kept out
+# of the default install so it costs nothing. Resolve the exact HF repo id from the
+# chronos-forecasting README at build time; never hardcode it from memory.
 foundation = ["chronos-forecasting>=2.3.1,<3"]
 
 [dependency-groups]
@@ -122,7 +127,7 @@ extend-exclude = ["data", "runs", ".duckdb_tmp"]
 
 [tool.ruff.lint]
 select = [
-    "F",     # pyflakes: F401 unused imports is REQUIRED enabled (AC #19)
+    "F",     # pyflakes: F401 unused imports stays enabled
     "E", "W",
     "I",     # isort
     "UP",    # pyupgrade
@@ -136,7 +141,7 @@ select = [
     "NPY",
     "PD",
     "ANN",   # annotations: mypy --strict needs them anyway
-    "ERA",   # ERA001 commented-out code is REQUIRED enabled (AC #19)
+    "ERA",   # ERA001 commented-out code stays enabled
     "T20",   # flake8-print: NO print() in library modules
     "TRY",   # tryceratops: catches `except Exception: pass`
     "BLE",   # blind-except
@@ -147,7 +152,7 @@ ignore = [
     "ANN401",  # Any is occasionally correct at a library boundary
     "S101",    # assert is load-bearing here: coherence + parity assertions are runtime checks
 ]
-# Zero suppressions outside a documented `# noqa` carrying a reason (AC #19).
+# Zero suppressions outside a documented `# noqa` carrying a reason.
 
 [tool.ruff.lint.per-file-ignores]
 # The 0N_*.py shims are entrypoints: argparse + print at the boundary is correct.
@@ -178,7 +183,7 @@ docstring-code-format = true
 
 # ─────────────────────────────────────────────────────────────────────────────
 # mypy: --strict is REQUIRED green on hierarchy/, metrics/, reconciliation/
-# and models/protocols.py (AC #19). Those four are the correctness core.
+# and models/protocols.py. Those four are the correctness core.
 # ─────────────────────────────────────────────────────────────────────────────
 [tool.mypy]
 python_version = "3.12"

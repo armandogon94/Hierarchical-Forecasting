@@ -96,7 +96,7 @@ def build_tree(files: list[str]) -> str:
             nodes.setdefault(parent, set()).add(child)
             nodes.setdefault(child, set())
 
-    lines = ["Hierarchical-Demand-Forecasting/"]
+    lines = ["Hierarchical-Forecasting/"]
 
     def walk(parent: str, prefix: str) -> None:
         children = sorted(nodes.get(parent, ()), key=lambda p: (bool(nodes.get(p)), p))
