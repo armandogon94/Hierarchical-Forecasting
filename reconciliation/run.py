@@ -35,13 +35,27 @@ from reconciliation.bottom_up import BottomUpReference
 from reconciliation.methods import ReconcileOutcome, run_reconciler
 from utils.logging import configure_logging, get_logger
 from utils.run_meta import git_sha
-from utils.runs import append_jsonl, read_jsonl, report_companion_path, resolve_run
+from utils.runs import read_jsonl, report_companion_path, resolve_run, write_jsonl_atomic
 
 log = get_logger(__name__)
 
 
 class DatasetMismatchError(RuntimeError):
     """A run directory was produced by a different DATASET than the active config."""
+
+
+def filter_methods(
+    configured: list[str],
+    requested: set[str] | None,
+) -> list[str]:
+    """Select configured reconciliation methods while preserving config order."""
+    if requested is None:
+        return list(configured)
+    unknown = requested - set(configured)
+    if unknown:
+        msg = f"unknown reconciliation methods: {sorted(unknown)}"
+        raise ValueError(msg)
+    return [name for name in configured if name in requested]
 
 
 def run_dataset(run_dir: Path) -> str | None:
@@ -127,12 +141,13 @@ def reconcile_fold(
     prev: Fold | None,
     sha: str,
     only_models: set[str] | None = None,
+    only_methods: set[str] | None = None,
     shrink_model: str = "LightGBM-Tweedie (direct)",
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Reconcile every (model, method) pair on one fold. Returns (metric rows, table rows)."""
     metrics: list[dict[str, Any]] = []
     table: list[dict[str, Any]] = []
-    methods = list(cfg.RECONCILIATION.METHODS)
+    methods = filter_methods(list(cfg.RECONCILIATION.METHODS), only_methods)
 
     files = base_forecast_files(run_dirs, fold)
     if only_models:
@@ -170,6 +185,7 @@ def reconcile_fold(
                         "model": model,
                         "reconciler": name,
                         "fold": fold.name,
+                        "seed": cfg.SEED,
                         "scope": "no residual source",
                         "note": "first fold has no preceding fold to estimate residuals from",
                         "solve_s": 0.0,
@@ -198,6 +214,7 @@ def reconcile_fold(
                 "model": model,
                 "reconciler": outcome.name,
                 "fold": fold.name,
+                "seed": cfg.SEED,
                 "scope": outcome.scope,
                 "note": outcome.note,
                 "solve_s": round(outcome.solve_s, 3),
@@ -251,6 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     """Stage 05 entrypoint."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("-c", "--config", default="cfg/workflow_m5_full.yaml")
+    ap.add_argument("--seed", type=int, default=None, help="override the config seed")
     ap.add_argument(
         "-i",
         "--run",
@@ -262,6 +280,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--folds", default=None, help="comma-separated fold names")
     ap.add_argument("--models", default=None, help="comma-separated base model names")
     ap.add_argument(
+        "--methods",
+        default=None,
+        help="comma-separated configured reconciliation method names",
+    )
+    ap.add_argument(
         "--shrink-model",
         default="LightGBM-Tweedie (direct)",
         help="the ONE model MinTrace(mint_shrink) is attempted for (~9 min per attempt)",
@@ -270,6 +293,8 @@ def main(argv: list[str] | None = None) -> int:
 
     configure_logging()
     cfg = load_workflow(args.config)
+    if args.seed is not None:
+        cfg = cfg.model_copy(update={"SEED": args.seed})
     sha = git_sha()
     spec, s, _ = build_all(args.config)
 
@@ -281,6 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     folds = RollingOrigin.from_config(cfg).folds()
     wanted = set(args.folds.split(",")) if args.folds else None
     only = set(args.models.split(",")) if args.models else None
+    only_methods = set(args.methods.split(",")) if args.methods else None
 
     all_metrics: list[dict[str, Any]] = []
     all_table: list[dict[str, Any]] = []
@@ -313,23 +339,25 @@ def main(argv: list[str] | None = None) -> int:
             folds[i - 1] if i > 0 else None,
             sha,
             only_models=only,
+            only_methods=only_methods,
             shrink_model=args.shrink_model,
         )
         all_metrics.extend(m)
         all_table.extend(t)
-
-    if all_metrics:
         out = Path(cfg.RESULTS.METRICS_FILE)
-        append_jsonl(out, _merge(read_jsonl(out), all_metrics, METRIC_KEY))
-        merged = _merge(read_jsonl(out), all_metrics, METRIC_KEY)
-        out.unlink(missing_ok=True)
-        append_jsonl(out, merged)
+        if all_metrics:
+            write_jsonl_atomic(out, _merge(read_jsonl(out), all_metrics, METRIC_KEY))
+        tpath = report_companion_path(cfg.RESULTS.METRICS_FILE, "reconciliation")
+        write_jsonl_atomic(
+            tpath,
+            _merge(
+                read_jsonl(tpath),
+                all_table,
+                ("model", "reconciler", "fold", "seed"),
+            ),
+        )
 
     tpath = report_companion_path(cfg.RESULTS.METRICS_FILE, "reconciliation")
-    merged_t = _merge(read_jsonl(tpath), all_table, ("model", "reconciler", "fold"))
-    tpath.unlink(missing_ok=True)
-    append_jsonl(tpath, merged_t)
-
     print(f"\n== 05_reconcile -> {tpath} ==")
     print(f"  {'model':<26}{'reconciler':<20}{'fold':<10}{'WRMSSE':>9}{'delta':>9}  scope")
     for r in all_table:

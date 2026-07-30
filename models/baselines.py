@@ -44,6 +44,31 @@ class _BottomForecaster:
         """Every baseline is pure NumPy on CPU."""
         return "cpu"
 
+    @property
+    def parameter_count(self) -> int:
+        """Statistical rules have no learned scalar parameters."""
+        return 0
+
+    @property
+    def family(self) -> str:
+        """Published architecture family."""
+        return "statistical baseline"
+
+    @property
+    def library(self) -> str:
+        """Implementation library and version."""
+        return f"numpy {np.__version__}"
+
+    @property
+    def implementation_note(self) -> str:
+        """Capacity-count convention for the published comparison."""
+        return "Deterministic statistical rule with zero trainable parameters."
+
+    @property
+    def resolved_params(self) -> dict[str, Any]:
+        """Complete baseline configuration."""
+        return {**self.hp, "seed": self.seed}
+
     def fit(self, y_train: NDArray[np.int32], cutoff: int) -> None:
         """Store the training panel. These models have no parameters to estimate."""
         self._y = y_train
@@ -146,6 +171,18 @@ class _StatsForecastAdapter(_BottomForecaster):
 
     _n_jobs = 8  # measured sweet spot on 4P+6E cores; -1 oversubscribes the E-cores
     _horizon_hint = 28  # statsforecast fits and forecasts together, so h is needed at fit time
+
+    @property
+    def family(self) -> str:
+        """Published architecture family."""
+        return "intermittent-demand statistical model"
+
+    @property
+    def library(self) -> str:
+        """Implementation library and exact installed version."""
+        import importlib.metadata
+
+        return f"statsforecast {importlib.metadata.version('statsforecast')}"
 
     def _build_model(self) -> Any:
         """Return the concrete statsforecast model instance."""

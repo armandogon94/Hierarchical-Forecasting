@@ -39,10 +39,10 @@ the other runnable MinTrace variants do not improve holdout accuracy.**
 ## Key Findings
 
 <!-- TABLE:findings -->
-- **A global LightGBM with a Tweedie objective reaches 0.6519 WRMSSE** on the exact M5 private-leaderboard window (`d_1942…d_1969`), against **0.8470** for `SeasonalNaive(7)`, an improvement of **0.1951**. Rolling-origin spread: 0.6531 ± 0.0694 over 4 folds.
+- **A global LightGBM with a Tweedie objective reaches 0.6487 WRMSSE** on the exact M5 private-leaderboard window (`d_1942…d_1969`), against **0.8470** for `SeasonalNaive(7)`, an improvement of **0.1983**. Rolling-origin spread: 0.6573 ± 0.0686 over 4 folds.
 - **The entire intermittent-demand family LOSES to a 7-day seasonal naive.** Best of them is `ADIDA` at 0.9485 vs **0.8470**; `SeasonalNaive(7)` is better by 0.1015. Croston/ADIDA/IMAPA/TSB were designed for exactly this 68.0%-zero regime and weekly seasonality still beats all of them.
-- **Recursive multi-step is far worse than direct.** Same booster, same features: recursive 1.2578 vs direct 0.6519 (**+0.6059**). Feeding 28 predictions back into a 68%-zero history compounds error rather than propagating signal.
-- **Forcing coherence buys nothing here, and that is the headline null result.** The best reconciler moves WRMSSE by **+0.0000** (`BottomUp`) and the worst by **+0.0047** (`MinT(wls_var)`). `BottomUp` is an *exact* no-op: a global bottom-level model aggregated through `S` is already coherent, so there is nothing left to reconcile. A further 3 reconciler runs are mathematically inapplicable because M5 is a grouped, not strictly hierarchical, structure (ADR 0014).
+- **Recursive multi-step is far worse than direct.** Same booster, same features: recursive 1.2578 vs direct 0.6487 (**+0.6090**). Feeding 28 predictions back into a 68%-zero history compounds error rather than propagating signal.
+- **Forcing coherence buys nothing here, and that is the headline null result.** The best reconciler moves WRMSSE by **+0.0000** (`BottomUp`) and the worst by **+0.0032** (`MinT(wls_var)`). `BottomUp` is an *exact* no-op: a global bottom-level model aggregated through `S` is already coherent, so there is nothing left to reconcile. A further 7 reconciler runs are mathematically inapplicable because M5 is a grouped, not strictly hierarchical, structure (ADR 0014).
 - **The metric is calibrated against a fixed reference:** an all-zeros forecast scores 5.3907, and the recomputed dollar-sales weights match Walmart's published `weights_evaluation.csv` to **5.0e-13 across all 42,840 series**. The weight-parity gate runs before scoring.
 <!-- /TABLE:findings -->
 
@@ -57,7 +57,7 @@ the other runnable MinTrace variants do not improve holdout accuracy.**
 |---|---|---|---|---|---|---|---|---|---|
 | AllZeros | reference | none | 5.3907 | 5.3152 ± 0.0888 | +4.5436 | 0.0 | 0.0 | 5.55 | cpu |
 | Naive | baseline | none | 1.7520 | 1.5869 ± 0.1294 | +0.9050 | 0.0 | 0.0 | 5.55 | cpu |
-| SeasonalNaive(7) | baseline | none | 0.8470 | 0.9256 ± 0.0673 | +0.0000 | 0.0 | 0.0 | 5.55 | cpu |
+| SeasonalNaive(7) | baseline | none | 0.8470 | 0.9256 ± 0.0673 | +0.0000 | 0.0 | 0.0 | 2.10 | cpu |
 | CrostonClassic | intermittent | none | 0.9555 | 1.0842 ± 0.0327 | +0.1084 | 7.8 | 0.0 | 2.70 | cpu |
 | CrostonSBA | intermittent | none | 0.9586 | 1.0965 ± 0.0331 | +0.1116 | 12.9 | 0.0 | 1.97 | cpu |
 | CrostonOptimized | intermittent | none | 1.0013 | 1.1164 ± 0.0597 | +0.1543 | 13.4 | 0.0 | 2.00 | cpu |
@@ -66,9 +66,80 @@ the other runnable MinTrace variants do not improve holdout accuracy.**
 | TSB | intermittent | none | 0.9969 | 1.0984 ± 0.0346 | +0.1499 | 11.2 | 0.0 | 2.74 | cpu |
 | AutoETS | classical | none | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no holdout score | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not applicable: no full-panel run |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
-| LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
-| N-HiTS | neural | none | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: no holdout score | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not applicable: no full-panel run |
+| LightGBM-Tweedie (direct) | gradient boosting | none | 0.6487 | 0.6573 ± 0.0686 | -0.1983 | 37.0 | 2.8 | 4.82 | cpu |
 <!-- /TABLE:headline -->
+
+<!-- TABLE:architecture_bakeoff -->
+## Architecture bakeoff: deep forecasters versus gradient boosting
+
+**Measured answer:** LightGBM-Tweedie (direct) has the lowest four-fold mean WRMSSE. No deep entrant beats LightGBM at any hierarchy level by more than the combined temporal fold spread. No complete reconciler changes the model ranking.
+
+Rolling uncertainty uses three seed-level means across the four fixed folds. The separate fold standard deviation measures temporal variation. Holdout brackets are 95 percent t intervals across the three fixed seeds.
+
+| Model | Implementation | Params | Rolling WRMSSE mean | Fold SD | Seed SD | Rolling 95% CI | Holdout WRMSSE [95% CI] | Mean fit/fold (s) | Peak RSS (GB) | Device |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| LightGBM-Tweedie (direct) | lightgbm 4.7.0 | 19,200 | 0.6573 | 0.0686 | 0.0037 | [0.6481, 0.6665] | 0.6487 [0.6419, 0.6556] | 36.47 | 4.99 | cpu |
+| SeasonalNaive(7) | numpy 2.5.1 | 0 | 0.9256 | 0.0673 | 0.0000 | [0.9256, 0.9256] | 0.8470 [0.8470, 0.8470] | 0.00 | 2.10 | cpu |
+| DLinear | neuralforecast 3.2.0 | 4,760 | 0.9965 | 0.0556 | 0.0290 | [0.9245, 1.0685] | 0.8461 [0.8055, 0.8867] | 2.00 | 4.94 | cpu |
+| PatchTST | neuralforecast 3.2.0 | 20,636 | 1.1643 | 0.0422 | 0.0284 | [1.0938, 1.2349] | 1.0135 [0.9232, 1.1038] | 3.03 | 5.09 | cpu |
+| N-HiTS | neuralforecast 3.2.0 | 713,261 | 1.3171 | 0.0457 | 0.0594 | [1.1695, 1.4647] | 1.3165 [1.0342, 1.5989] | 2.72 | 5.24 | cpu |
+| MambaSSM | mambapy 1.2.0 | 3,148 | 1.5324 | 0.0682 | 0.1052 | [1.2711, 1.7938] | 1.3998 [0.9583, 1.8413] | 21.74 | 4.94 | cpu |
+
+<img src="reports/figures/architecture_bakeoff_by_level.png" width="900" alt="Measured rolling hierarchy-level errors with temporal fold spread for all six architecture bakeoff entrants.">
+
+<sub>This compares the fixed full-panel folds and reports temporal fold standard deviation. What this does not support: a claim about other datasets, longer training budgets, or feature-matched neural models.</sub>
+
+### All hierarchy levels
+
+| Level | Grouping | SeasonalNaive(7) | LightGBM-Tweedie (direct) | DLinear | N-HiTS | PatchTST | MambaSSM |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | Total | 0.7518 ± 0.1259 | 0.4635 ± 0.1252 | 1.0252 ± 0.0870 | 1.2449 ± 0.0703 | 1.2755 ± 0.0664 | 1.8055 ± 0.0990 |
+| 2 | State | 0.7814 ± 0.1058 | 0.5209 ± 0.1009 | 1.0020 ± 0.0731 | 1.3395 ± 0.0526 | 1.2248 ± 0.0561 | 1.7033 ± 0.0831 |
+| 3 | Store | 0.8470 ± 0.0680 | 0.5958 ± 0.0852 | 1.0121 ± 0.0679 | 1.3919 ± 0.0681 | 1.2205 ± 0.0490 | 1.6666 ± 0.0800 |
+| 4 | Category | 0.8063 ± 0.1051 | 0.5140 ± 0.0948 | 1.0228 ± 0.0779 | 1.2988 ± 0.0658 | 1.2598 ± 0.0687 | 1.8027 ± 0.0922 |
+| 5 | Department | 0.9178 ± 0.1026 | 0.5993 ± 0.0895 | 1.0730 ± 0.0690 | 1.3986 ± 0.0699 | 1.2972 ± 0.0632 | 1.8283 ± 0.0901 |
+| 6 | State x Category | 0.8454 ± 0.0824 | 0.5797 ± 0.0780 | 1.0031 ± 0.0611 | 1.3689 ± 0.0578 | 1.2061 ± 0.0555 | 1.6807 ± 0.0737 |
+| 7 | State x Dept | 0.9298 ± 0.0892 | 0.6516 ± 0.0815 | 1.0389 ± 0.0571 | 1.4274 ± 0.0593 | 1.2272 ± 0.0516 | 1.6841 ± 0.0721 |
+| 8 | Store x Category | 0.9120 ± 0.0568 | 0.6541 ± 0.0642 | 1.0075 ± 0.0523 | 1.3941 ± 0.0687 | 1.1884 ± 0.0375 | 1.5944 ± 0.0666 |
+| 9 | Store x Dept | 0.9837 ± 0.0669 | 0.7210 ± 0.0667 | 1.0296 ± 0.0505 | 1.4321 ± 0.0833 | 1.1892 ± 0.0338 | 1.5598 ± 0.0673 |
+| 10 | Item | 1.0965 ± 0.0487 | 0.8753 ± 0.0397 | 0.9484 ± 0.0400 | 1.2095 ± 0.0376 | 1.0124 ± 0.0323 | 1.1201 ± 0.0460 |
+| 11 | State x Item | 1.1142 ± 0.0313 | 0.8647 ± 0.0329 | 0.9138 ± 0.0295 | 1.1727 ± 0.0342 | 0.9583 ± 0.0262 | 1.0109 ± 0.0325 |
+| 12 | Item x Store | 1.1216 ± 0.0160 | 0.8478 ± 0.0210 | 0.8816 ± 0.0178 | 1.1268 ± 0.0233 | 0.9127 ± 0.0170 | 0.9331 ± 0.0203 |
+
+### Hyperparameter search
+
+Every Optuna trial used the fixed pre-validation cutoff and two search seeds, and each seed run was logged to the local MLflow file store. Importance values below come from Optuna's importance calculation.
+
+| Model | Trials | Most important parameter | Importance | Best minus runner-up | Combined seed noise | Lead exceeds noise? |
+|---|---:|---|---:|---:|---:|---|
+| DLinear | 8 | input_size | 0.5745 | 0.0386 | 0.0382 | yes |
+| N-HiTS | 8 | mlp_width | 0.3996 | 0.0304 | 0.0420 | no |
+| PatchTST | 8 | learning_rate | 0.7557 | 0.0873 | 0.1193 | no |
+| MambaSSM | 8 | learning_rate | 0.4484 | 0.1999 | 0.1086 | yes |
+
+<img src="reports/figures/architecture_search.png" width="900" alt="Every completed Optuna trial plotted against that model own most important parameter.">
+
+<sub>This shows all 32 completed configurations and their two-seed objective. What this does not support: treating a post-search winner as an unbiased test-set estimate or transferring importance across architectures.</sub>
+
+### Reconciliation and ranking
+
+| Model | Base rolling WRMSSE | MinT OLS rolling WRMSSE | Change |
+|---|---:|---:|---:|
+| SeasonalNaive(7) | 0.9256 | 0.9212 | -0.0044 |
+| LightGBM-Tweedie (direct) | 0.6573 | 0.6609 | 0.0036 |
+| DLinear | 0.9965 | 0.9989 | 0.0024 |
+| N-HiTS | 1.3171 | 1.3130 | -0.0041 |
+| PatchTST | 1.1643 | 1.1658 | 0.0014 |
+| MambaSSM | 1.5324 | 1.5339 | 0.0015 |
+
+`MinT(wls_var)` remains in the machine-readable measurements, including failed and numerically unstable solves, but it is excluded from the useful ranking question. Only complete BottomUp, MinT OLS, and structural WLS results may define a post-reconciliation ranking.
+
+<img src="reports/figures/architecture_reconciliation.png" width="900" alt="Before and after MinT OLS rolling WRMSSE for every architecture entrant.">
+
+<sub>This tests ranking under the repository's existing reconciliation protocol. What this does not support: conclusions for TopDown or MiddleOut, which are not applicable to the cross-classified M5 hierarchy, or for incomplete covariance methods.</sub>
+
+**Implementation scope:** the deep entrants are target-history-only models, while LightGBM uses the repository's feature-rich tabular design. MambaSSM uses `mambapy==1.2.0`, a pure-PyTorch reimplementation, not the authors' `mamba_ssm` CUDA kernel. Its speed does not test the reference kernel's speed claims. MPS was unavailable in the sandbox, so all reported deep runs are measured CPU fallbacks.
+<!-- /TABLE:architecture_bakeoff -->
 
 <img src="reports/figures/fold_spread.png" width="820" alt="Direct LightGBM has the lowest holdout WRMSSE and the lowest four-fold rolling-origin mean among every measured model.">
 
@@ -202,18 +273,18 @@ mathematically inapplicable here. This project forecasts at the bottom and aggre
 <!-- TABLE:per_level -->
 | Level | Grouping | # series | SeasonalNaive(7) | best classical (ADIDA) | LightGBM-Tweedie | + MinT(ols) |
 |---|---|---|---|---|---|---|
-| 1 | Total | 1 | 0.5600 | 0.8939 | 0.4030 | 0.4030 |
-| 2 | State | 3 | 0.6731 | 0.9091 | 0.4668 | 0.4668 |
-| 3 | Store | 10 | 0.7176 | 0.9179 | 0.5367 | 0.5367 |
-| 4 | Category | 3 | 0.6230 | 0.9062 | 0.4700 | 0.4700 |
-| 5 | Department | 7 | 0.7082 | 0.9637 | 0.5616 | 0.5616 |
-| 6 | State × Category | 9 | 0.7600 | 0.9362 | 0.5469 | 0.5469 |
-| 7 | State × Dept | 21 | 0.8292 | 0.9802 | 0.6341 | 0.6341 |
-| 8 | Store × Category | 30 | 0.8008 | 0.9348 | 0.6110 | 0.6110 |
-| 9 | Store × Dept | 70 | 0.8881 | 0.9761 | 0.6970 | 0.6970 |
-| 10 | Item | 3,049 | 1.2233 | 1.0575 | 1.0250 | 1.0250 |
-| 11 | State × Item | 9,147 | 1.2045 | 0.9883 | 0.9650 | 0.9673 |
-| 12 | Item × Store | 30,490 | 1.1764 | 0.9183 | 0.9054 | 0.9396 |
+| 1 | Total | 1 | 0.5600 | 0.8939 | 0.3983 | 0.3983 |
+| 2 | State | 3 | 0.6731 | 0.9091 | 0.4644 | 0.4644 |
+| 3 | Store | 10 | 0.7176 | 0.9179 | 0.5319 | 0.5319 |
+| 4 | Category | 3 | 0.6230 | 0.9062 | 0.4651 | 0.4651 |
+| 5 | Department | 7 | 0.7082 | 0.9637 | 0.5561 | 0.5561 |
+| 6 | State × Category | 9 | 0.7600 | 0.9362 | 0.5447 | 0.5447 |
+| 7 | State × Dept | 21 | 0.8292 | 0.9802 | 0.6316 | 0.6316 |
+| 8 | Store × Category | 30 | 0.8008 | 0.9348 | 0.6073 | 0.6073 |
+| 9 | Store × Dept | 70 | 0.8881 | 0.9761 | 0.6935 | 0.6935 |
+| 10 | Item | 3,049 | 1.2233 | 1.0575 | 1.0236 | 1.0236 |
+| 11 | State × Item | 9,147 | 1.2045 | 0.9883 | 0.9641 | 0.9661 |
+| 12 | Item × Store | 30,490 | 1.1764 | 0.9183 | 0.9042 | 0.9381 |
 <!-- /TABLE:per_level -->
 
 ---
@@ -231,6 +302,7 @@ Hierarchical-Forecasting/
 ├── 01_build_hierarchy.py                           # shim -> hierarchy/build.py  (S, weights, PARITY GATE)
 ├── 02_backtest_baselines.py                        # shim -> backtest/engine.py
 ├── 03_train_gbm.py                                 # shim -> models/gbm.py
+├── 04_train_deep.py                                # registry-driven DLinear, N-HiTS, PatchTST, and MambaSSM entrypoint
 ├── 05_reconcile.py                                 # shim -> reconciliation/run.py
 ├── Dockerfile
 ├── LICENSE                                         # MIT + NOTE: code only, not the M5 data
@@ -247,12 +319,15 @@ Hierarchical-Forecasting/
 │   ├── leakage.py                                  # sentinel injector: test AND live assertion
 │   └── scoring.py
 ├── cfg/                                            # ALL configuration, ZERO code
+│   ├── deep_best.json
 │   ├── hierarchy_m5.yaml                           # the 12 levels declared as DATA
 │   ├── hierarchy_sample.yaml
 │   ├── hierarchy_synthetic.yaml
 │   ├── hp_classical.json
 │   ├── hp_lightgbm.json
 │   ├── hp_nhits.json
+│   ├── model_registry.py
+│   ├── model_registry.yaml                         # validated architecture identity, training, and search contract
 │   ├── schema.py                                   # Pydantic models; a typo fails at LOAD, not hour 2
 │   ├── workflow_m5_full.yaml
 │   ├── workflow_m5_sample.yaml
@@ -267,8 +342,10 @@ Hierarchical-Forecasting/
 │   └── prepare.py
 ├── docs/                                           # architecture, ADRs, diagrams, PROGRESS
 │   ├── PROGRESS.md
-│   ├── adr/  (13 files)
+│   ├── SPEC.md
+│   ├── adr/  (14 files)
 │   ├── architecture.md
+│   ├── bakeoff-status.html
 │   ├── diagrams/  (6 files)
 │   ├── ports.example.md
 │   └── specs/
@@ -294,6 +371,7 @@ Hierarchical-Forecasting/
 ├── models/                                         # BASE forecasters only. No reconciliation, no metrics, no CV.
 │   ├── __init__.py
 │   ├── baselines.py
+│   ├── deep.py                                     # shared NeuralForecast adapter + mambapy state-space adapter
 │   ├── gbm.py                                      # global LightGBM, objective=tweedie, direct AND recursive
 │   ├── protocols.py                                # the Forecaster Protocol; mypy --strict enforced
 │   └── registry.py
@@ -303,27 +381,35 @@ Hierarchical-Forecasting/
 │   ├── coherence.py                                # asserts ||S y_b - y_a||inf at RUNTIME
 │   ├── methods.py
 │   └── run.py
-├── reports/                                        # RESULTS.md + metrics.jsonl (the single source of numbers)
+├── reports/                                        # generated docs + bounded machine-readable measurement sources
 │   ├── RESULTS.md
+│   ├── architecture_bakeoff_leaderboard.csv
+│   ├── architecture_bakeoff_leaderboard.json       # generated compact multi-seed summary
+│   ├── architecture_bakeoff_measurements.jsonl     # bounded full-panel bakeoff evidence
 │   ├── compute.jsonl
 │   ├── compute_sample.jsonl
-│   ├── figures/  (6 files)
-│   ├── metrics.jsonl                               # COMMITTED. Every published number comes from here.
+│   ├── deep_search_leaderboard.json
+│   ├── figures/  (9 files)
+│   ├── metrics.jsonl                               # general full-panel measurements outside the architecture archive
 │   ├── metrics_sample.jsonl
 │   ├── reconciliation.jsonl
 │   └── reconciliation_sample.jsonl
 ├── scripts/                                        # download, local sample, synthetic fixture, tables, figures, verifier
 │   ├── __init__.py
+│   ├── archive_architecture_measurements.py
 │   ├── capture_screenshots.py
 │   ├── check_diagram_text.py
 │   ├── check_results_table.py
 │   ├── check_tree.py
 │   ├── download_data.py
+│   ├── export_architecture_bakeoff.py
 │   ├── fetch_sample.py
 │   ├── make_sample.py
 │   ├── make_synthetic_retail.py
 │   ├── publish_metrics.py
 │   ├── rescore_origin_weights.py
+│   ├── run_architecture_bakeoff.py
+│   ├── run_deep_search.py
 │   └── verify_fresh_clone.sh
 ├── tests/                                          # MIRRORS the source tree
 │   ├── __init__.py
@@ -332,6 +418,7 @@ Hierarchical-Forecasting/
 │   ├── test_repo_text.py
 │   ├── backtest/
 │   │   ├── __init__.py
+│   │   ├── test_experiment_instrumentation.py
 │   │   └── test_scoring.py
 │   ├── datasets/
 │   │   ├── __init__.py
@@ -351,6 +438,8 @@ Hierarchical-Forecasting/
 │   │   └── test_wrmsse.py
 │   ├── models/
 │   │   ├── __init__.py
+│   │   ├── test_deep_registry.py
+│   │   ├── test_deep_subprocess.py
 │   │   └── test_protocol_conformance.py
 │   ├── pipeline/
 │   │   ├── __init__.py
@@ -362,21 +451,27 @@ Hierarchical-Forecasting/
 │   │   └── test_weight_provenance.py
 │   ├── scripts/
 │   │   ├── __init__.py
+│   │   ├── test_architecture_bakeoff.py
+│   │   ├── test_archive_architecture_measurements.py
 │   │   ├── test_capture_screenshots.py
 │   │   ├── test_check_results_table.py
+│   │   ├── test_deep_search.py
+│   │   ├── test_export_architecture_bakeoff.py
 │   │   ├── test_make_synthetic_retail.py
 │   │   ├── test_publish_metrics.py
 │   │   └── test_rescore_origin_weights.py
 │   └── utils/
 │       ├── __init__.py
-│       └── test_resources.py
+│       ├── test_resources.py
+│       └── test_tracking.py
 └── utils/                                          # runs, provenance, logging, seeding, memory guard, plots
     ├── __init__.py
     ├── logging.py
     ├── resources.py                                # peak-RSS sampler + HARD 20 GB guard
     ├── run_meta.py
     ├── runs.py
-    └── seeding.py
+    ├── seeding.py
+    └── tracking.py                                 # local MLflow and resumable Optuna tracking
 ```
 <!-- /TABLE:tree -->
 
@@ -474,6 +569,28 @@ Two extra model rows per fold, plus the generated
 uv run python 03_train_gbm.py -c cfg/workflow_m5_full.yaml -p cfg/hp_lightgbm.json
 ```
 
+### `04_train_deep.py`: Registry-driven temporal architecture bakeoff
+
+DLinear, N-HiTS, PatchTST, and MambaSSM share one factory, training loop, split, scorer, and local
+tracking path. Optuna resumes from `optuna.db`; every seed repeat is also an MLflow run in
+`mlruns/`. Both raw stores are ignored. The generated JSON and CSV leaderboards are the
+publishable tracking summary.
+
+MambaSSM uses `mambapy==1.2.0`, a pure-PyTorch reimplementation, not the authors'
+`mamba_ssm` CUDA kernel. The runner resolves MPS when it is available and records a CPU fallback
+otherwise. Models run in separate processes and the runner stops before a new fit if system memory
+free falls below 25 percent.
+
+#### Usage
+
+```bash
+# Run or resume search, three final seeds, five fixed folds, and reconciliation.
+uv run make architecture-bakeoff
+
+# Rebuild the committed leaderboard, figures, and generated prose without retraining.
+uv run make architecture-report
+```
+
 ### `05_reconcile.py`: Coherence across all 12 levels
 
 #### Output
@@ -568,13 +685,13 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
-| base (unreconciled) | full (42,840) | not measured: base residual was not recorded | 0.6519 | reference, not a measurement | 0.4030 | 0.9054 | not applicable: no reconciliation solve | not measured: no standalone reconciliation process |
-| BottomUp | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.0 | 2.59 |
-| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 1.0 | not measured: failed method has no process RSS measurement |
-| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 0.8 | not measured: failed method has no process RSS measurement |
-| MinT(ols) | full (42,840) | 0.0e+00 | 0.6549 | +0.0030 | 0.4030 | 0.9396 | 1.8 | 2.63 |
-| MinT(wls_struct) | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.4 | 2.63 |
-| MinT(wls_var) | full (42,840) | 0.0e+00 | 0.6566 | +0.0047 | 0.4079 | 0.9116 | 335.6 | 2.64 |
+| base (unreconciled) | full (42,840) | not measured: base residual was not recorded | 0.6487 | reference, not a measurement | 0.3983 | 0.9042 | not applicable: no reconciliation solve | not measured: no standalone reconciliation process |
+| BottomUp | full (42,840) | 0.0e+00 | 0.6487 | +0.0000 | 0.3983 | 0.9042 | 0.0 | 2.78 |
+| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 0.5 | not measured: failed method has no process RSS measurement |
+| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 0.5 | not measured: failed method has no process RSS measurement |
+| MinT(ols) | full (42,840) | 0.0e+00 | 0.6517 | +0.0030 | 0.3983 | 0.9381 | 0.9 | 2.82 |
+| MinT(wls_struct) | full (42,840) | 0.0e+00 | 0.6487 | +0.0000 | 0.3983 | 0.9042 | 0.2 | 2.83 |
+| MinT(wls_var) | full (42,840) | 0.0e+00 | 0.6520 | +0.0032 | 0.4012 | 0.9099 | 236.1 | 3.70 |
 | MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 0.0 | not measured: failed method has no process RSS measurement |
 <!-- /TABLE:reconciliation -->
 
@@ -608,7 +725,8 @@ Zero hyperparameters live in Python; `make verify` greps for them.
 | `cfg/hierarchy_m5.yaml` | the 12 levels, declared as **data** | never |
 | `cfg/hp_lightgbm.json` | LightGBM grid (dict-of-lists, cross-producted at runtime) | per tuning run |
 | `cfg/hp_classical.json` | TSB smoothing parameters | rarely |
-| `cfg/hp_nhits.json` | N-HiTS grid | per tuning run |
+| `cfg/model_registry.yaml` | Deep model identity, library, training config, and Optuna spaces | per bakeoff |
+| `cfg/deep_best.json` | Generated full resolved parameters for each search winner | per search |
 | `cfg/schema.py` | Pydantic validation: a typo fails at **load**, not hour 2 | with the schema |
 
 <details>
@@ -641,7 +759,7 @@ plausible-looking score. Declaring it as data keeps the key order in configurati
 | build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu | not applicable: no per-series inference | $0.00 |
 | fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
 | fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
-| fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
+| fit+predict SeasonalNaive(7) (mean of 15 folds) | `make backtest` | 0.0 | 2.10 | cpu | 0.0 | $0.00 |
 | fit+predict CrostonClassic (mean of 5 folds) | `make backtest` | 12.5 | 3.54 | cpu | 0.4 | $0.00 |
 | fit+predict CrostonSBA (mean of 5 folds) | `make backtest` | 14.6 | 3.47 | cpu | 0.4 | $0.00 |
 | fit+predict CrostonOptimized (mean of 5 folds) | `make backtest` | 13.7 | 3.41 | cpu | 0.4 | $0.00 |
@@ -649,7 +767,7 @@ plausible-looking score. Declaring it as data keeps the key order in configurati
 | fit+predict IMAPA (mean of 5 folds) | `make backtest` | 19.9 | 2.72 | cpu | 0.7 | $0.00 |
 | fit+predict TSB (mean of 5 folds) | `make backtest` | 11.1 | 3.53 | cpu | 0.4 | $0.00 |
 | fit+predict LightGBM-Tweedie (recursive) (mean of 5 folds) | `make gbm` | 172.5 | 10.69 | cpu | 5.2 | $0.00 |
-| fit+predict LightGBM-Tweedie (direct) (mean of 5 folds) | `make gbm` | 92.7 | 7.65 | cpu | 3.1 | $0.00 |
+| fit+predict LightGBM-Tweedie (direct) (mean of 15 folds) | `make gbm` | 39.4 | 4.99 | cpu | 1.2 | $0.00 |
 <!-- /TABLE:compute -->
 
 No paid API is used anywhere in this project, so the USD column reads `$0.00` in every row.

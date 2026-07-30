@@ -14,6 +14,23 @@ import scripts.capture_screenshots as figures
 from utils.runs import append_jsonl
 
 
+def test_figure_rows_merge_full_panel_architecture_archive(tmp_path: Path) -> None:
+    metrics = tmp_path / "metrics.jsonl"
+    archive = tmp_path / "architecture_bakeoff_measurements.jsonl"
+    append_jsonl(metrics, [{"dataset": "m5-full", "model": "AllZeros"}])
+    append_jsonl(
+        archive,
+        [{"dataset": "m5-full", "model": "LightGBM-Tweedie (direct)"}],
+    )
+
+    rows = figures.figure_rows(metrics, "m5-full")
+
+    assert [row["model"] for row in rows] == [
+        "AllZeros",
+        "LightGBM-Tweedie (direct)",
+    ]
+
+
 def _keep_rendered_figure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> tuple[object, object]:
@@ -389,6 +406,24 @@ def test_reconciliation_per_level_deltas_exclude_invalid_folds_and_models() -> N
     assert sorted(deltas) == ["MinT(ols)", "MinT(wls_var)"]
     assert deltas["MinT(ols)"] == pytest.approx([level / 1000 for level in range(1, 13)])
     assert deltas["MinT(wls_var)"] == pytest.approx([0.005] * 12)
+
+
+def test_reconciliation_per_level_deltas_average_final_seeds() -> None:
+    rows = []
+    for seed, base, reconciled in ((1337, 0.5, 0.6), (2027, 0.7, 0.9)):
+        for level in range(1, 13):
+            common = {
+                "model": "LightGBM-Tweedie (direct)",
+                "seed": seed,
+                "fold": "holdout",
+                "level": level,
+            }
+            rows.append({**common, "reconciler": "none", "rmsse": base})
+            rows.append({**common, "reconciler": "MinT(ols)", "rmsse": reconciled})
+
+    deltas = figures.reconciliation_per_level_deltas(rows)
+
+    assert deltas == {"MinT(ols)": pytest.approx([0.15] * 12)}
 
 
 def test_reconciliation_by_level_uses_finding_title(

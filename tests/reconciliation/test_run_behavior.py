@@ -61,6 +61,18 @@ def _write_run_meta(run_dir: Path, dataset: str) -> None:
     )
 
 
+def test_filter_methods_preserves_config_order_and_rejects_unknown_names() -> None:
+    configured = ["BottomUp", "MinTrace-ols", "MinTrace-wls_struct", "MinTrace-wls_var"]
+
+    assert reconciliation_run.filter_methods(
+        configured,
+        {"MinTrace-wls_struct", "BottomUp"},
+    ) == ["BottomUp", "MinTrace-wls_struct"]
+
+    with pytest.raises(ValueError, match="unknown reconciliation methods"):
+        reconciliation_run.filter_methods(configured, {"NotAReconciler"})
+
+
 def test_run_dataset_handles_missing_malformed_and_valid_metadata(tmp_path: Path) -> None:
     run_dir = tmp_path / "run_1"
     run_dir.mkdir()
@@ -337,9 +349,17 @@ def test_main_filters_folds_and_writes_metrics_and_table(
         previous,
         sha,
         only_models=None,
+        only_methods=None,
         shrink_model="",
     ):
-        captured["reconcile_args"] = (fold, previous, sha, only_models, shrink_model)
+        captured["reconcile_args"] = (
+            fold,
+            previous,
+            sha,
+            only_models,
+            only_methods,
+            shrink_model,
+        )
         metric = {
             "dataset": cfg.DATA.DATASET,
             "model": "ModelA",
@@ -408,6 +428,7 @@ def test_main_filters_folds_and_writes_metrics_and_table(
         folds[1],
         "test-sha",
         {"ModelA", "ModelB"},
+        None,
         "ModelA",
     )
     assert read_jsonl(cfg.RESULTS.METRICS_FILE) == [

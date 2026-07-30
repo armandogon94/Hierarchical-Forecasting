@@ -14,9 +14,9 @@ framework default causes a collision that wastes a whole debugging cycle on a no
 ## What this repo actually binds: nothing
 
 This is a modelling repository. It has **no web UI, no API and no database** in the
-committed scope, so **no port is bound at all**. Experiment tracking is a poor-man's
-MLflow: auto-incrementing `runs/run_N/` directories with `run_meta.json`, which needs
-no server.
+committed scope, so **no port is bound at all**. MLflow writes to the local `mlruns/`
+file store and Optuna writes to the local `optuna.db` SQLite study. Both are ignored,
+require no account, and need no server.
 
 The four ports above are **reserved to this repository** and must not be borrowed by
 another project on the same machine. If a later stage adds a results dashboard or a

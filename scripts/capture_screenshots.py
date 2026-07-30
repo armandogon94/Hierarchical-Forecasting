@@ -28,6 +28,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cfg.schema import load_workflow
+from scripts.check_results_table import aggregate_reconciliation_rows, load_result_rows
 from utils.runs import read_jsonl, report_companion_path
 
 OUT = Path("reports/figures")
@@ -70,6 +71,13 @@ PUBLISHED_FIGURES = (
     "results_by_level.png",
 )
 NOT_RECOMPUTABLE_STATUS = "NOT RECOMPUTABLE"
+
+
+def figure_rows(metrics: Path, dataset: str) -> list[dict[str, Any]]:
+    """Load full-panel archive rows without mixing them into fixture figures."""
+    if dataset == "m5-full":
+        return load_result_rows(metrics.parent)
+    return read_jsonl(metrics)
 
 
 def _style() -> None:
@@ -288,7 +296,7 @@ def fig_reconciliation_delta(
     _metric_rows: list[dict[str, Any]],
 ) -> Path | None:
     """Plot Table 3 holdout deltas for the applicable reconciliation methods."""
-    rows = read_jsonl(path)
+    rows = aggregate_reconciliation_rows(read_jsonl(path))
     valid_reconcilers = set(reconciliation_per_level_deltas(_metric_rows))
     deltas = {
         row["reconciler"]: float(row["delta_vs_base"])
@@ -368,22 +376,24 @@ def reconciliation_per_level_deltas(rows: list[dict[str, Any]]) -> dict[str, lis
         and row.get("fold") == "holdout"
         and row.get("origin_weight_status") != NOT_RECOMPUTABLE_STATUS
     ]
-    base = {
-        int(row["level"]): float(row["rmsse"])
-        for row in valid
-        if row.get("reconciler") == "none" and row.get("rmsse") is not None
-    }
+    base_values: dict[int, list[float]] = {}
+    for row in valid:
+        if row.get("reconciler") != "none" or row.get("rmsse") is None:
+            continue
+        base_values.setdefault(int(row["level"]), []).append(float(row["rmsse"]))
+    base = {level: stats.mean(values) for level, values in base_values.items()}
     expected_levels = set(range(1, 13))
     if set(base) != expected_levels:
         return {}
 
     result: dict[str, list[float]] = {}
     for reconciler in APPLICABLE_RECONCILERS:
-        measured = {
-            int(row["level"]): float(row["rmsse"])
-            for row in valid
-            if row.get("reconciler") == reconciler and row.get("rmsse") is not None
-        }
+        measured_values: dict[int, list[float]] = {}
+        for row in valid:
+            if row.get("reconciler") != reconciler or row.get("rmsse") is None:
+                continue
+            measured_values.setdefault(int(row["level"]), []).append(float(row["rmsse"]))
+        measured = {level: stats.mean(values) for level, values in measured_values.items()}
         if set(measured) != expected_levels:
             continue
         result[reconciler] = [measured[level] - base[level] for level in range(1, 13)]
@@ -535,7 +545,7 @@ def render_figures(config: str, output: Path) -> tuple[list[Path], Path, str, li
     metrics = Path(cfg.RESULTS.METRICS_FILE)
     rec_path = report_companion_path(metrics, "reconciliation")
 
-    rows = read_jsonl(metrics)
+    rows = figure_rows(metrics, cfg.DATA.DATASET)
     if not rows:
         return [], metrics, cfg.DATA.DATASET, list(PUBLISHED_FIGURES)
 

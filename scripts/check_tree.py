@@ -6,7 +6,7 @@ cannot drift. The tree lives between ``<!-- TABLE:tree -->`` markers and
 ``--check`` exits non-zero when the committed tree no longer matches reality.
 
 Annotations are a hand-maintained mapping from path to comment, which is the only part a
-human is allowed to write; the *structure* comes from `git ls-files`.
+human is allowed to write; the structure comes from tracked and visible non-ignored files.
 """
 
 from __future__ import annotations
@@ -37,10 +37,12 @@ ANNOTATIONS: dict[str, str] = {
     "01_build_hierarchy.py": "shim -> hierarchy/build.py  (S, weights, PARITY GATE)",
     "02_backtest_baselines.py": "shim -> backtest/engine.py",
     "03_train_gbm.py": "shim -> models/gbm.py",
+    "04_train_deep.py": "registry-driven DLinear, N-HiTS, PatchTST, and MambaSSM entrypoint",
     "05_reconcile.py": "shim -> reconciliation/run.py",
     "cfg": "ALL configuration, ZERO code",
     "cfg/schema.py": "Pydantic models; a typo fails at LOAD, not hour 2",
     "cfg/hierarchy_m5.yaml": "the 12 levels declared as DATA",
+    "cfg/model_registry.yaml": "validated architecture identity, training, and search contract",
     "datasets": "raw file -> model input. No model logic, no metrics.",
     "datasets/panel.py": "unique_id = item_id||'_'||store_id lives HERE",
     "datasets/folds.py": "index math ONLY; no data access",
@@ -54,6 +56,7 @@ ANNOTATIONS: dict[str, str] = {
     "models": "BASE forecasters only. No reconciliation, no metrics, no CV.",
     "models/protocols.py": "the Forecaster Protocol; mypy --strict enforced",
     "models/gbm.py": "global LightGBM, objective=tweedie, direct AND recursive",
+    "models/deep.py": "shared NeuralForecast adapter + mambapy state-space adapter",
     "reconciliation": "coherence layer, same Protocol shape as a model",
     "reconciliation/bottom_up.py": "own ~30-line implementation used for parity checks",
     "reconciliation/coherence.py": "asserts ||S y_b - y_a||inf at RUNTIME",
@@ -61,24 +64,26 @@ ANNOTATIONS: dict[str, str] = {
     "backtest/leakage.py": "sentinel injector: test AND live assertion",
     "utils": "runs, provenance, logging, seeding, memory guard, plots",
     "utils/resources.py": "peak-RSS sampler + HARD 20 GB guard",
+    "utils/tracking.py": "local MLflow and resumable Optuna tracking",
     "scripts": "download, local sample, synthetic fixture, tables, figures, verifier",
     "tests": "MIRRORS the source tree",
-    "reports": "RESULTS.md + metrics.jsonl (the single source of numbers)",
-    "reports/metrics.jsonl": "COMMITTED. Every published number comes from here.",
+    "reports": "generated docs + bounded machine-readable measurement sources",
+    "reports/metrics.jsonl": "general full-panel measurements outside the architecture archive",
+    "reports/architecture_bakeoff_leaderboard.json": "generated compact multi-seed summary",
+    "reports/architecture_bakeoff_measurements.jsonl": "bounded full-panel bakeoff evidence",
     "docs": "architecture, ADRs, diagrams, PROGRESS",
     "data": "M5 local-only; synthetic/ is the committed offline fixture",
 }
 
 
-def tracked_files() -> list[str]:
-    """Every git-tracked path, sorted."""
+def visible_files() -> list[str]:
+    """Every tracked or visible non-ignored path, sorted."""
     out = subprocess.run(
-        ["git", "ls-files"],  # noqa: S607
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],  # noqa: S607
         capture_output=True,
-        text=True,
         check=True,
     )
-    return sorted(out.stdout.splitlines())
+    return sorted(path for path in out.stdout.decode("utf-8").split("\0") if path)
 
 
 def build_tree(files: list[str]) -> str:
@@ -128,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from scripts.check_results_table import replace_region
 
-    body = build_tree(tracked_files())
+    body = build_tree(visible_files())
     target = Path("README.md")
     original = target.read_text(encoding="utf-8")
     if f"<!-- TABLE:{MARKER} -->" not in original:
@@ -149,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
                 original.splitlines(),
                 updated.splitlines(),
                 fromfile="README.md (on disk)",
-                tofile="README.md (from git ls-files)",
+                tofile="README.md (from visible repository files)",
                 lineterm="",
                 n=1,
             )

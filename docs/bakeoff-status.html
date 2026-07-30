@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Temporal Architecture Bakeoff</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #06111b;
+      --panel: #0d2132;
+      --panel-2: #102b41;
+      --ink: #eff8ff;
+      --muted: #9eb5c8;
+      --gold: #ffbd59;
+      --green: #78d9aa;
+      --blue: #6db9ff;
+      --red: #ff7f7f;
+      --line: #24465f;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-snap-type: y mandatory; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 18px/1.45 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .slide {
+      min-height: 100vh;
+      scroll-snap-align: start;
+      display: grid;
+      place-items: center;
+      padding: 56px;
+      background:
+        radial-gradient(circle at 14% 18%, rgb(40 100 138 / 34%), transparent 34%),
+        linear-gradient(145deg, var(--bg), #03080e 76%);
+    }
+    .frame {
+      width: min(1180px, 100%);
+      min-height: min(720px, calc(100vh - 112px));
+      display: grid;
+      align-content: center;
+      gap: 28px;
+      padding: clamp(32px, 5vw, 72px);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: rgb(10 30 46 / 92%);
+      box-shadow: 0 30px 100px rgb(0 0 0 / 38%);
+    }
+    .eyebrow {
+      color: var(--gold);
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+    h1, h2 { margin: 0; letter-spacing: -0.045em; line-height: 1.02; }
+    h1 { max-width: 14ch; font-size: clamp(3rem, 7vw, 6.5rem); }
+    h2 { max-width: 20ch; font-size: clamp(2.3rem, 5vw, 4.6rem); }
+    .lede { max-width: 74ch; margin: 0; color: var(--muted); font-size: 1.22rem; }
+    .accent { color: var(--green); }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .card {
+      min-width: 0;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgb(4 15 24 / 64%);
+    }
+    .card strong { display: block; margin-bottom: 8px; color: var(--blue); font-size: 1.5rem; }
+    .card span { color: var(--muted); }
+    .ranking { display: grid; gap: 11px; }
+    .row { display: grid; grid-template-columns: 220px 1fr 100px; gap: 14px; align-items: center; }
+    .track { height: 16px; overflow: hidden; border-radius: 999px; background: #06111b; }
+    .bar { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--blue), var(--green)); }
+    .row:first-child .bar { background: linear-gradient(90deg, var(--gold), #ffe29c); }
+    .value { text-align: right; font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.94rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 650; }
+    .callout {
+      padding: 20px 22px;
+      border-left: 4px solid var(--gold);
+      border-radius: 10px;
+      background: #050d14;
+      color: var(--muted);
+    }
+    .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .check { padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel-2); }
+    .check strong { display: block; color: var(--green); }
+    .fine { color: var(--muted); font-size: 0.9rem; }
+    nav {
+      position: fixed;
+      right: 22px;
+      top: 50%;
+      z-index: 5;
+      display: grid;
+      gap: 10px;
+      transform: translateY(-50%);
+    }
+    nav a {
+      width: 12px;
+      height: 12px;
+      border: 1px solid var(--muted);
+      border-radius: 50%;
+      background: var(--panel);
+    }
+    nav a:focus, nav a:hover { background: var(--gold); outline: 2px solid var(--ink); outline-offset: 3px; }
+    @media (max-width: 800px) {
+      .slide { padding: 24px; }
+      .frame { min-height: calc(100vh - 48px); padding: 30px; }
+      .cards, .checks { grid-template-columns: 1fr; }
+      .row { grid-template-columns: 130px 1fr 74px; font-size: 0.86rem; }
+      table { font-size: 0.78rem; }
+      th, td { padding: 7px 5px; }
+      nav { right: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <nav aria-label="Slide navigation">
+    <a href="#headline" aria-label="Headline"></a>
+    <a href="#ranking" aria-label="Ranking"></a>
+    <a href="#reconciliation" aria-label="Reconciliation"></a>
+    <a href="#handoff" aria-label="Handoff"></a>
+  </nav>
+
+  <section class="slide" id="headline">
+    <div class="frame">
+      <div class="eyebrow">Full M5 panel · 3 seeds · 5 windows · CPU fallback</div>
+      <h1><span class="accent">LightGBM wins.</span> Deep models do not close the gap.</h1>
+      <p class="lede">
+        Direct LightGBM reaches 0.657309 rolling WRMSSE. DLinear is the best deep entrant at
+        0.996494. No deep model beats LightGBM at any of the 12 hierarchy levels beyond the
+        preregistered combined temporal fold spread.
+      </p>
+      <div class="cards">
+        <div class="card"><strong>0.657309</strong><span>LightGBM rolling mean</span></div>
+        <div class="card"><strong>0.925621</strong><span>SeasonalNaive rolling mean</span></div>
+        <div class="card"><strong>0.996494</strong><span>DLinear rolling mean</span></div>
+      </div>
+      <p class="fine">Lower WRMSSE is better. Values are generated from the committed summary exporter.</p>
+    </div>
+  </section>
+
+  <section class="slide" id="ranking">
+    <div class="frame">
+      <div class="eyebrow">Accuracy, capacity, time, and memory</div>
+      <h2>The simple models occupy the top three places.</h2>
+      <div class="ranking" aria-label="Rolling WRMSSE ranking">
+        <div class="row"><span>LightGBM direct</span><div class="track"><div class="bar" style="width:43%"></div></div><span class="value">0.6573</span></div>
+        <div class="row"><span>SeasonalNaive</span><div class="track"><div class="bar" style="width:60%"></div></div><span class="value">0.9256</span></div>
+        <div class="row"><span>DLinear</span><div class="track"><div class="bar" style="width:65%"></div></div><span class="value">0.9965</span></div>
+        <div class="row"><span>PatchTST</span><div class="track"><div class="bar" style="width:76%"></div></div><span class="value">1.1643</span></div>
+        <div class="row"><span>N-HiTS</span><div class="track"><div class="bar" style="width:86%"></div></div><span class="value">1.3171</span></div>
+        <div class="row"><span>MambaSSM</span><div class="track"><div class="bar" style="width:100%"></div></div><span class="value">1.5324</span></div>
+      </div>
+      <table aria-label="Compute comparison">
+        <thead><tr><th>Model</th><th>Parameters</th><th>Mean fit/fold</th><th>Max RSS</th></tr></thead>
+        <tbody>
+          <tr><td>LightGBM direct</td><td>19,200 leaf values</td><td>36.471 s</td><td>4.990 GB</td></tr>
+          <tr><td>DLinear</td><td>4,760</td><td>2.004 s</td><td>4.936 GB</td></tr>
+          <tr><td>PatchTST</td><td>20,636</td><td>3.030 s</td><td>5.093 GB</td></tr>
+          <tr><td>N-HiTS</td><td>713,261</td><td>2.725 s</td><td>5.236 GB</td></tr>
+          <tr><td>MambaSSM</td><td>3,148</td><td>21.737 s</td><td>4.941 GB</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="slide" id="reconciliation">
+    <div class="frame">
+      <div class="eyebrow">The underreported second reading</div>
+      <h2>Reconciliation does not change the ranking.</h2>
+      <div class="cards">
+        <div class="card"><strong>Unchanged</strong><span>BottomUp ranking</span></div>
+        <div class="card"><strong>Unchanged</strong><span>MinT OLS ranking</span></div>
+        <div class="card"><strong>Unchanged</strong><span>Structural WLS ranking</span></div>
+      </div>
+      <p class="lede">
+        On the direct-LightGBM holdout, the seed-mean base score is 0.648742. MinT OLS reaches
+        0.651731, a degradation of 0.002989. BottomUp and structural WLS are exact accuracy
+        no-ops because the bottom-level forecasts are already coherent through the summing matrix.
+      </p>
+      <div class="callout">
+        Variance-weighted MinT is retained as measured evidence but excluded from the complete
+        ranking. Some covariance estimates are not positive definite, later solves are slow, and
+        measured fold degradation can be large. TopDown and MiddleOut are not applicable to M5's
+        cross-classified structure.
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="handoff">
+    <div class="frame">
+      <div class="eyebrow">Verified local handoff</div>
+      <h2>Measured, reproducible, and left uncommitted for owner review.</h2>
+      <div class="checks">
+        <div class="check"><strong>254 tests pass</strong>Full suite, 50.37 seconds</div>
+        <div class="check"><strong>Strict quality gates pass</strong>Ruff, formatting, MyPy, tables, figures, and tree</div>
+        <div class="check"><strong>1,080 base rows</strong>Six models, three seeds, five windows, 12 levels</div>
+        <div class="check"><strong>32 search configurations</strong>Every completed trial exported with seed noise and Optuna importance</div>
+      </div>
+      <div class="callout">
+        MambaSSM uses mambapy 1.2.0, a pure-PyTorch reimplementation, not the authors'
+        mamba_ssm CUDA kernel. MPS was unavailable in the sandbox, so all reported deep results
+        are measured CPU fallbacks. The input comparison is end-to-end: deep models use target
+        history, while LightGBM retains calendar, price, and lag features.
+      </div>
+      <p class="fine">
+        Sources: reports/architecture_bakeoff_leaderboard.json,
+        reports/architecture_bakeoff_measurements.jsonl, reports/deep_search_leaderboard.json.
+        No Git write command was run.
+      </p>
+    </div>
+  </section>
+</body>
+</html>

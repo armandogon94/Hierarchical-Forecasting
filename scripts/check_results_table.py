@@ -53,7 +53,6 @@ ROW_ORDER = [
     "AutoETS",
     "LightGBM-Tweedie (recursive)",
     "LightGBM-Tweedie (direct)",
-    "N-HiTS",
 ]
 
 FAMILY = {
@@ -69,7 +68,10 @@ FAMILY = {
     "AutoETS": "classical",
     "LightGBM-Tweedie (recursive)": "gradient boosting",
     "LightGBM-Tweedie (direct)": "gradient boosting",
-    "N-HiTS": "neural",
+    "DLinear": "decomposition linear model",
+    "N-HiTS": "hierarchical interpolation MLP",
+    "PatchTST": "patching transformer",
+    "MambaSSM": "selective state-space model",
 }
 
 # Rows that are absent for a documented reason. No full-panel metric artifact exists.
@@ -78,7 +80,6 @@ NOT_RUN: dict[str, str] = {
         "no full-panel metric artifact; the stage was skipped after its timing probe exceeded "
         "the stage budget"
     ),
-    "N-HiTS": "the neural stage is not implemented; see docs/PROGRESS.md",
 }
 
 LEVEL_NAMES = {
@@ -127,33 +128,64 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
     return [r for r in rows if r.get("dataset") == REQUIRED_DATASET]
 
 
+def load_result_rows(reports: Path) -> list[dict[str, Any]]:
+    """Load general metrics plus the compact architecture measurement archive."""
+    rows = load_rows(reports / "metrics.jsonl")
+    architecture_archive = reports / "architecture_bakeoff_measurements.jsonl"
+    if architecture_archive.exists():
+        rows.extend(load_rows(architecture_archive))
+    return rows
+
+
 def headline(rows: list[dict[str, Any]], reconciler: str = "none") -> dict[str, dict[str, float]]:
-    """model -> {fold: wrmsse} using the level-1 row (the headline is repeated on each)."""
-    out: dict[str, dict[str, float]] = {}
+    """model -> {fold: seed-mean WRMSSE} using the repeated level-1 headline value."""
+    by_seed: dict[tuple[str, str, int], float] = {}
     for r in rows:
         if r["level"] != 1 or r["reconciler"] != reconciler:
             continue
-        out.setdefault(r["model"], {})[r["fold"]] = r["wrmsse"]
+        by_seed[(r["model"], r["fold"], int(r.get("seed", 1337)))] = float(r["wrmsse"])
+    grouped: dict[tuple[str, str], list[float]] = {}
+    for (model, fold, _seed), value in by_seed.items():
+        grouped.setdefault((model, fold), []).append(value)
+    out: dict[str, dict[str, float]] = {}
+    for (model, fold), values in grouped.items():
+        out.setdefault(model, {})[fold] = stats.mean(values)
     return out
 
 
 def per_level(
     rows: list[dict[str, Any]], model: str, fold: str = "holdout", reconciler: str = "none"
 ) -> dict[int, float]:
-    """level -> weighted RMSSE for one (model, fold, reconciler)."""
-    return {
-        r["level"]: r["rmsse"]
+    """level -> seed-mean weighted RMSSE for one model, fold, and reconciler."""
+    by_seed = {
+        (int(r["level"]), int(r.get("seed", 1337))): float(r["rmsse"])
         for r in rows
         if r["model"] == model
         and r["fold"] == fold
         and r["reconciler"] == reconciler
         and r.get("origin_weight_status") != NOT_RECOMPUTABLE_STATUS
     }
+    grouped: dict[int, list[float]] = {}
+    for (level, _seed), value in by_seed.items():
+        grouped.setdefault(level, []).append(value)
+    return {level: stats.mean(values) for level, values in grouped.items()}
 
 
 def compute_map(path: Path) -> dict[tuple[str, str], dict[str, Any]]:
-    """(model, fold) -> compute row."""
-    return {(r["model"], r["fold"]): r for r in read_jsonl(path)}
+    """(model, fold) -> compute row aggregated across final seeds."""
+    by_seed = {(r["model"], r["fold"], int(r.get("seed", 1337))): r for r in read_jsonl(path)}
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for (model, fold, _seed), row in by_seed.items():
+        grouped.setdefault((model, fold), []).append(row)
+    result: dict[tuple[str, str], dict[str, Any]] = {}
+    for key, values in grouped.items():
+        result[key] = {
+            **values[-1],
+            "fit_s": stats.mean(float(row["fit_s"]) for row in values),
+            "predict_s": stats.mean(float(row["predict_s"]) for row in values),
+            "peak_rss_gb": max(float(row["peak_rss_gb"]) for row in values),
+        }
+    return result
 
 
 def _fmt(v: float | None, nd: int = 4) -> str:
@@ -165,6 +197,38 @@ def _mean_std(folds: dict[str, float]) -> tuple[float | None, float | None]:
     if not roll:
         return None, None
     return stats.mean(roll), (stats.stdev(roll) if len(roll) > 1 else 0.0)
+
+
+def aggregate_reconciliation_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Aggregate reconciliation companion rows across final seeds."""
+    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for row in rows:
+        key = (str(row["model"]), str(row["fold"]), str(row["reconciler"]))
+        grouped.setdefault(key, []).append(row)
+    aggregated: list[dict[str, Any]] = []
+    mean_fields = (
+        "wrmsse",
+        "delta_vs_base",
+        "lvl1_rmsse",
+        "lvl12_rmsse",
+        "solve_s",
+    )
+    for values in grouped.values():
+        row = dict(values[-1])
+        for field in mean_fields:
+            measured = [float(value[field]) for value in values if value.get(field) is not None]
+            row[field] = stats.mean(measured) if measured else None
+        coherence = [
+            float(value["coherence"]) for value in values if value.get("coherence") is not None
+        ]
+        row["coherence"] = max(coherence) if coherence else None
+        peak_rss = [
+            float(value["peak_rss_gb"]) for value in values if value.get("peak_rss_gb") is not None
+        ]
+        row["peak_rss_gb"] = max(peak_rss) if peak_rss else None
+        row["n_seeds"] = len({int(value.get("seed", 1337)) for value in values})
+        aggregated.append(row)
+    return aggregated
 
 
 # ── table builders ───────────────────────────────────────────────────────────
@@ -246,7 +310,9 @@ def table_per_level(rows: list[dict[str, Any]]) -> str:
 
 def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
     """Table 3: the reconciliation effect on the holdout, best base model."""
-    rec = [r for r in read_jsonl(path) if r.get("dataset") == REQUIRED_DATASET]
+    rec = aggregate_reconciliation_rows(
+        [r for r in read_jsonl(path) if r.get("dataset") == REQUIRED_DATASET]
+    )
     model = RECONCILIATION_MODEL
     if not any(r["model"] == model for r in rec):
         model = BASELINE
@@ -431,14 +497,16 @@ def _finding_reconciliation(rec_path: Path, metric_rows: list[dict[str, Any]]) -
             "- **Reconciliation WRMSSE is NOT RECOMPUTABLE.** "
             f"{reason}. Its numbers are not republished."
         )
-    rows = [
-        r
-        for r in read_jsonl(rec_path)
-        if r.get("dataset") == REQUIRED_DATASET
-        and r.get("model") == RECONCILIATION_MODEL
-        and r.get("fold") == RECONCILIATION_FOLD
-        and r.get("delta_vs_base") is not None
-    ]
+    rows = aggregate_reconciliation_rows(
+        [
+            r
+            for r in read_jsonl(rec_path)
+            if r.get("dataset") == REQUIRED_DATASET
+            and r.get("model") == RECONCILIATION_MODEL
+            and r.get("fold") == RECONCILIATION_FOLD
+            and r.get("delta_vs_base") is not None
+        ]
+    )
     if not rows:
         return "- **Reconciliation: not yet measured on the full panel.** See `docs/PROGRESS.md`."
     best = min(rows, key=lambda r: r["delta_vs_base"])
@@ -480,7 +548,7 @@ def replace_region(text: str, name: str, body: str) -> str:
 
 def build_all_tables(reports: Path) -> dict[str, str]:
     """Every table, keyed by marker name."""
-    rows = load_rows(reports / "metrics.jsonl")
+    rows = load_result_rows(reports)
     comp = compute_map(reports / "compute.jsonl")
     return {
         "findings": table_findings(rows, reports / "reconciliation.jsonl"),

@@ -23,6 +23,23 @@ class MemoryCeilingExceededError(RuntimeError):
     """
 
 
+class SystemMemoryPressureError(RuntimeError):
+    """The host has less free memory than the shared-machine safety floor."""
+
+
+def assert_system_memory_headroom(min_available_fraction: float = 0.25) -> float:
+    """Return available fraction, or stop before training below the safety floor."""
+    memory = psutil.virtual_memory()
+    available_fraction = float(memory.available / memory.total)
+    if available_fraction < min_available_fraction:
+        msg = (
+            f"system memory available is {available_fraction:.1%}, below required "
+            f"{min_available_fraction:.0%}; wait for other work or reduce batch size"
+        )
+        raise SystemMemoryPressureError(msg)
+    return available_fraction
+
+
 class ResourceMonitor:
     """Context manager sampling RSS on a daemon thread.
 

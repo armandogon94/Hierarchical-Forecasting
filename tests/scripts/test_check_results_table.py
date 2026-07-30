@@ -10,6 +10,7 @@ import pytest
 from scripts.check_results_table import (
     FixtureDataInTableError,
     _finding_reconciliation,
+    load_result_rows,
     load_rows,
     per_level,
     table_compute,
@@ -33,6 +34,26 @@ def test_load_rows_refuses_fixture_dataset(tmp_path: Path, dataset: str) -> None
 
     with pytest.raises(FixtureDataInTableError, match=dataset):
         load_rows(path)
+
+
+def test_load_result_rows_merges_architecture_archive(tmp_path: Path) -> None:
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "metrics.jsonl").write_text(
+        json.dumps({"dataset": "m5-full", "model": "SeasonalNaive(7)"}) + "\n",
+        encoding="utf-8",
+    )
+    (reports / "architecture_bakeoff_measurements.jsonl").write_text(
+        json.dumps({"dataset": "m5-full", "model": "LightGBM-Tweedie (direct)"}) + "\n",
+        encoding="utf-8",
+    )
+
+    rows = load_result_rows(reports)
+
+    assert [row["model"] for row in rows] == [
+        "SeasonalNaive(7)",
+        "LightGBM-Tweedie (direct)",
+    ]
 
 
 def test_reconciliation_status_hides_legacy_metric_values(tmp_path: Path) -> None:
@@ -109,7 +130,7 @@ def test_generated_timings_use_one_decimal_place(tmp_path: Path) -> None:
 def test_unrun_headline_models_explain_every_missing_measurement() -> None:
     table = table_headline([], {})
 
-    for model in ("AutoETS", "N-HiTS"):
+    for model in ("AutoETS",):
         cells = _table_row(table, model)
         assert len(cells) == 10
         assert all(cells[index] for index in range(3, 10))
@@ -186,6 +207,43 @@ def test_reconciliation_table_explains_base_and_failed_method_cells(
     assert all(failed[index].startswith("not measured:") for index in range(2, 7))
     assert failed[7] == "1.0"
     assert failed[8] == "not measured: failed method has no process RSS measurement"
+
+
+def test_reconciliation_table_aggregates_final_seed_rows(tmp_path: Path) -> None:
+    companion = tmp_path / "reconciliation.jsonl"
+    append_jsonl(
+        companion,
+        [
+            {
+                "dataset": "m5-full",
+                "model": "LightGBM-Tweedie (direct)",
+                "seed": seed,
+                "fold": "holdout",
+                "reconciler": "BottomUp",
+                "coherence": 0.0,
+                "wrmsse": wrmsse,
+                "delta_vs_base": delta,
+                "lvl1_rmsse": wrmsse - 0.1,
+                "lvl12_rmsse": wrmsse + 0.1,
+                "scope": "full",
+                "solve_s": solve_s,
+                "peak_rss_gb": peak_rss_gb,
+            }
+            for seed, wrmsse, delta, solve_s, peak_rss_gb in (
+                (1337, 0.6, 0.0, 1.0, 2.0),
+                (2027, 0.8, 0.1, 3.0, 4.0),
+            )
+        ],
+    )
+
+    cells = _table_row(table_reconciliation(companion, []), "BottomUp")
+
+    assert cells[3] == "0.7000"
+    assert cells[4] == "+0.0500"
+    assert cells[5] == "0.6000"
+    assert cells[6] == "0.8000"
+    assert cells[7] == "2.0"
+    assert cells[8] == "4.00"
 
 
 def test_reconciliation_finding_uses_four_decimal_metrics(tmp_path: Path) -> None:

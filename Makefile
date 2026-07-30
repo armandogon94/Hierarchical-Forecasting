@@ -12,6 +12,7 @@ CFG        ?= cfg/workflow_m5_full.yaml
 CFG_SAMPLE ?= cfg/workflow_m5_sample.yaml
 CFG_SYNTHETIC ?= cfg/workflow_synthetic.yaml
 HP_GBM     ?= cfg/hp_lightgbm.json
+HP_DEEP    ?= cfg/deep_best.json
 PY         ?= uv run python
 MMDC       ?= npx --yes @mermaid-js/mermaid-cli@11.16.0
 
@@ -21,8 +22,9 @@ export FORECAST_ACCELERATOR ?= cpu
 # Without this an unimplemented MPS op raises NotImplementedError mid-epoch.
 export PYTORCH_ENABLE_MPS_FALLBACK ?= 1
 
-.PHONY: help setup data sample synthetic hierarchy backtest classical gbm reconcile \
-        report figures figures-check diagrams diagrams-check test test-fast lint format types verify all \
+.PHONY: help setup data sample synthetic hierarchy backtest classical gbm deep-search \
+        architecture-bakeoff architecture-report reconcile report figures figures-check \
+        diagrams diagrams-check test test-fast lint format types verify all \
         all-sample all-synthetic \
         clean-raw clean-runs
 
@@ -62,12 +64,23 @@ classical:  ## Croston family / ADIDA / IMAPA / TSB
 gbm:  ## Global LightGBM, Tweedie objective, direct + recursive
 	$(PY) 03_train_gbm.py -c $(CFG) -p $(HP_GBM)
 
+deep-search:  ## Resume the local Optuna search, with every seed logged to MLflow
+	$(PY) scripts/run_deep_search.py -c $(CFG)
+
+architecture-bakeoff:  ## Run controls plus four deep entrants across all final seeds and folds
+	$(PY) scripts/run_architecture_bakeoff.py -c $(CFG)
+
+architecture-report:  ## Export the tracked architecture leaderboard, figures, and prose
+	$(PY) scripts/archive_architecture_measurements.py
+	$(PY) scripts/export_architecture_bakeoff.py
+
 reconcile:  ## Apply every reconciler to the saved base forecasts
 	$(PY) 05_reconcile.py -c $(CFG)
 
 report:  ## Regenerate every table in README.md and reports/RESULTS.md
 	$(PY) scripts/publish_metrics.py -c $(CFG)
 	$(PY) scripts/check_results_table.py --render
+	$(MAKE) architecture-report
 
 figures:  ## Regenerate every committed figure from reports/metrics.jsonl
 	$(PY) scripts/capture_screenshots.py
@@ -108,6 +121,7 @@ verify:  ## lint + types + tests + the anti-fabrication gate
 	$(MAKE) types
 	$(MAKE) test
 	$(PY) scripts/check_results_table.py --check
+	$(PY) scripts/export_architecture_bakeoff.py --check
 	$(MAKE) figures-check
 
 # ── composites ───────────────────────────────────────────────────────────────

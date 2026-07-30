@@ -1,0 +1,215 @@
+# One registry drives construction, search, final training, and published provenance.
+TRACKING:
+  MLFLOW_DIR: mlruns
+  OPTUNA_DB: optuna.db
+  EXPERIMENT_NAME: hierarchical-forecasting-deep-bakeoff
+  FINAL_SEEDS: [1337, 2027, 4099]
+  SEARCH_SEEDS: [1337, 2027]
+  TUNING_CUTOFF: 1801
+  TUNING_HORIZON: 28
+  N_TRIALS_PER_MODEL: 8
+
+MODELS:
+  DLinear:
+    NAME: DLinear
+    FAMILY: decomposition linear model
+    ADAPTER: neuralforecast
+    BACKEND: neuralforecast.models.DLinear
+    CHECKPOINT: trained_from_scratch
+    LIBRARY: neuralforecast
+    VERSION: 3.2.0
+    IMPLEMENTATION_NOTE: Maintained NeuralForecast implementation trained from scratch.
+    PARAMETER_COUNT: runtime_exact
+    TRAINING:
+      HORIZON: 28
+      INPUT_SIZE: 56
+      MOVING_AVG_WINDOW: 25
+      MAX_STEPS: 100
+      LEARNING_RATE: 0.001
+      BATCH_SIZE: 64
+      VALID_BATCH_SIZE: 64
+      WINDOWS_BATCH_SIZE: 256
+      INFERENCE_WINDOWS_BATCH_SIZE: 1024
+      SCALER_TYPE: standard
+      STEP_SIZE: 1
+      VALIDATION_SIZE: 0
+      EARLY_STOP_PATIENCE_STEPS: -1
+      VAL_CHECK_STEPS: 25
+      ACCELERATOR: auto
+      DEVICES: 1
+      ENABLE_PROGRESS_BAR: false
+      ENABLE_CHECKPOINTING: false
+      LOGGER: false
+      DETERMINISTIC: true
+      NUM_SANITY_VAL_STEPS: 0
+    SEARCH_SPACE:
+      INPUT_SIZE:
+        TYPE: categorical
+        VALUES: [56, 84]
+      MOVING_AVG_WINDOW:
+        TYPE: categorical
+        VALUES: [7, 25]
+      LEARNING_RATE:
+        TYPE: float
+        LOW: 0.0001
+        HIGH: 0.003
+        LOG: true
+
+  N-HiTS:
+    NAME: N-HiTS
+    FAMILY: hierarchical interpolation MLP
+    ADAPTER: neuralforecast
+    BACKEND: neuralforecast.models.NHITS
+    CHECKPOINT: trained_from_scratch
+    LIBRARY: neuralforecast
+    VERSION: 3.2.0
+    IMPLEMENTATION_NOTE: Maintained NeuralForecast implementation trained from scratch.
+    PARAMETER_COUNT: runtime_exact
+    TRAINING:
+      HORIZON: 28
+      INPUT_SIZE: 56
+      N_BLOCKS: [1, 1, 1]
+      MLP_WIDTH: 128
+      N_POOL_KERNEL_SIZE: [2, 2, 1]
+      N_FREQ_DOWNSAMPLE: [4, 2, 1]
+      MAX_STEPS: 100
+      LEARNING_RATE: 0.001
+      BATCH_SIZE: 64
+      VALID_BATCH_SIZE: 64
+      WINDOWS_BATCH_SIZE: 256
+      INFERENCE_WINDOWS_BATCH_SIZE: 1024
+      SCALER_TYPE: standard
+      STEP_SIZE: 1
+      VALIDATION_SIZE: 0
+      EARLY_STOP_PATIENCE_STEPS: -1
+      VAL_CHECK_STEPS: 25
+      ACCELERATOR: auto
+      DEVICES: 1
+      ENABLE_PROGRESS_BAR: false
+      ENABLE_CHECKPOINTING: false
+      LOGGER: false
+      DETERMINISTIC: true
+      NUM_SANITY_VAL_STEPS: 0
+    SEARCH_SPACE:
+      INPUT_SIZE:
+        TYPE: categorical
+        VALUES: [56, 84]
+      MLP_WIDTH:
+        TYPE: categorical
+        VALUES: [64, 128, 256]
+      LEARNING_RATE:
+        TYPE: float
+        LOW: 0.0001
+        HIGH: 0.003
+        LOG: true
+
+  PatchTST:
+    NAME: PatchTST
+    FAMILY: patching transformer
+    ADAPTER: neuralforecast
+    BACKEND: neuralforecast.models.PatchTST
+    CHECKPOINT: trained_from_scratch
+    LIBRARY: neuralforecast
+    VERSION: 3.2.0
+    IMPLEMENTATION_NOTE: Maintained NeuralForecast implementation trained from scratch.
+    PARAMETER_COUNT: runtime_exact
+    TRAINING:
+      HORIZON: 28
+      INPUT_SIZE: 56
+      ENCODER_LAYERS: 2
+      N_HEADS: 4
+      HIDDEN_SIZE: 64
+      LINEAR_HIDDEN_SIZE: 128
+      PATCH_LEN: 14
+      STRIDE: 7
+      DROPOUT: 0.1
+      FC_DROPOUT: 0.1
+      HEAD_DROPOUT: 0.0
+      ATTN_DROPOUT: 0.0
+      MAX_STEPS: 100
+      LEARNING_RATE: 0.0005
+      BATCH_SIZE: 64
+      VALID_BATCH_SIZE: 64
+      WINDOWS_BATCH_SIZE: 256
+      INFERENCE_WINDOWS_BATCH_SIZE: 1024
+      SCALER_TYPE: standard
+      STEP_SIZE: 1
+      VALIDATION_SIZE: 0
+      EARLY_STOP_PATIENCE_STEPS: -1
+      VAL_CHECK_STEPS: 25
+      ACCELERATOR: auto
+      DEVICES: 1
+      ENABLE_PROGRESS_BAR: false
+      ENABLE_CHECKPOINTING: false
+      LOGGER: false
+      DETERMINISTIC: true
+      NUM_SANITY_VAL_STEPS: 0
+    SEARCH_SPACE:
+      HIDDEN_SIZE:
+        TYPE: categorical
+        VALUES: [32, 64]
+      ENCODER_LAYERS:
+        TYPE: categorical
+        VALUES: [1, 2]
+      PATCH_LEN:
+        TYPE: categorical
+        VALUES: [7, 14]
+      LEARNING_RATE:
+        TYPE: float
+        LOW: 0.0001
+        HIGH: 0.001
+        LOG: true
+
+  MambaSSM:
+    NAME: MambaSSM
+    FAMILY: selective state-space model
+    ADAPTER: mambapy
+    BACKEND: models.deep.MambaForecastModel
+    CHECKPOINT: trained_from_scratch
+    LIBRARY: mambapy
+    VERSION: 1.2.0
+    IMPLEMENTATION_NOTE: Pure-PyTorch reimplementation in mambapy 1.2.0, not the authors' mamba_ssm CUDA kernel.
+    PARAMETER_COUNT: runtime_exact
+    TRAINING:
+      HORIZON: 28
+      INPUT_SIZE: 56
+      D_MODEL: 32
+      N_LAYERS: 2
+      D_STATE: 16
+      EXPAND_FACTOR: 2
+      D_CONV: 4
+      PSCAN: true
+      USE_CUDA: false
+      MAX_STEPS: 100
+      LEARNING_RATE: 0.001
+      BATCH_SIZE: 64
+      VALID_BATCH_SIZE: 64
+      WINDOWS_BATCH_SIZE: 256
+      INFERENCE_WINDOWS_BATCH_SIZE: 1024
+      SCALER_TYPE: standard
+      STEP_SIZE: 1
+      VALIDATION_SIZE: 0
+      EARLY_STOP_PATIENCE_STEPS: -1
+      VAL_CHECK_STEPS: 25
+      ACCELERATOR: auto
+      DEVICES: 1
+      ENABLE_PROGRESS_BAR: false
+      ENABLE_CHECKPOINTING: false
+      LOGGER: false
+      DETERMINISTIC: true
+      NUM_SANITY_VAL_STEPS: 0
+    SEARCH_SPACE:
+      D_MODEL:
+        TYPE: categorical
+        VALUES: [16, 32, 64]
+      N_LAYERS:
+        TYPE: categorical
+        VALUES: [1, 2]
+      D_STATE:
+        TYPE: categorical
+        VALUES: [8, 16]
+      LEARNING_RATE:
+        TYPE: float
+        LOW: 0.0001
+        HIGH: 0.003
+        LOG: true

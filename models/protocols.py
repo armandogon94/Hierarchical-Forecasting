@@ -76,6 +76,45 @@ class ContextBoundForecaster(Protocol):
 
 
 @runtime_checkable
+class InstrumentedForecaster(Protocol):
+    """A forecaster that exposes comparable implementation and capacity metadata."""
+
+    @property
+    def parameter_count(self) -> int:
+        """Exact trainable scalar count, using the model family's stated convention."""
+        ...
+
+    @property
+    def family(self) -> str:
+        """Architecture family used in the published comparison."""
+        ...
+
+    @property
+    def library(self) -> str:
+        """Implementation library and exact installed version."""
+        ...
+
+    @property
+    def implementation_note(self) -> str:
+        """Short distinction needed to interpret the capacity and timing numbers."""
+        ...
+
+    @property
+    def resolved_params(self) -> dict[str, Any]:
+        """Complete resolved model configuration logged for every training run."""
+        ...
+
+
+@runtime_checkable
+class ReleasableForecaster(Protocol):
+    """A forecaster that explicitly clears accelerator and framework state."""
+
+    def release(self) -> None:
+        """Release fitted state before another architecture is constructed."""
+        ...
+
+
+@runtime_checkable
 class Reconciler(Protocol):
     """Maps incoherent base forecasts to coherent ones. Same shape as a model."""
 

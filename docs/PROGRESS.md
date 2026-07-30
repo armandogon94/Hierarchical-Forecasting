@@ -3,62 +3,123 @@
 What is built, what is not built, and what has not been verified. The README states the
 findings; this file states the boundaries around them.
 
-Every number here comes from `reports/metrics.jsonl` and `reports/compute.jsonl` on the full
-M5 panel (`cfg/workflow_m5_full.yaml`, `DATASET: m5-full`), seed `1337`, CPU, on Apple Silicon
-(4P+6E cores, 32 GB), CPython 3.12.13.
+Every current bakeoff number here comes from
+`reports/architecture_bakeoff_leaderboard.json`, whose generator reads the full-panel
+measurement archive, compute rows, reconciliation rows, and Optuna export. Historical project
+numbers below come from `reports/metrics.jsonl` and `reports/compute.jsonl`. All use
+`cfg/workflow_m5_full.yaml`, `DATASET: m5-full`, CPU on Apple Silicon, and CPython 3.12.13.
 
 ---
 
-## 0. Current delivery: reconciliation visual story
+## 0. Current delivery: temporal architecture bakeoff
 
-Status on 2026-07-29: implementation and artifact verification are complete; local commit creation
-is blocked by the workspace permission profile.
+Status on 2026-07-30: complete and verified locally. No Git write command was run; all changes
+remain for owner review.
 
-**Baseline.** Commit `f9b13e8`, clean worktree. The before gate
-`UV_CACHE_DIR=/private/tmp/hf-uv-cache make verify` passed ruff, format, strict mypy, 201 tests in
-57.70 seconds, and generated-table drift.
+The authoritative contract is `docs/SPEC.md`. It was created in this delivery because no prior
+`docs/SPEC.md` existed. The fixed outer folds, holdout, WRMSSE implementation, hierarchy, and
+reconciliation algorithms are unchanged.
 
-**VIZ-1, generated missing-cell contract: verified.** The focused RED run failed 3 new tests because
-unrun model rows, four compute-stage cells, and base or failed reconciliation cells were blank.
-After the renderer change, 10 focused tests passed. Generated cells now say `not measured` with the
-missing artifact, or `not applicable` with the reason.
+**BAKE-1, registry and tracking: complete.** `cfg/model_registry.yaml` defines DLinear, N-HiTS,
+PatchTST, and MambaSSM. MLflow writes to the ignored local `mlruns/` file store. Optuna writes to
+the ignored resumable `optuna.db`. Every search seed and final fold is tracked with resolved
+configuration, device, library versions, wall time, parameter count, and peak RSS.
 
-**VIZ-2, reconciliation figures: verified.** The focused RED run failed 5 figure contract tests.
-The GREEN run passed after adding the per-level holdout comparison, recorded coherence residuals,
-finding-led titles, source-status filtering, and limitation captions. Five figures regenerate from
-the committed full-panel JSONL artifacts. The new plot excludes every row marked
-`NOT RECOMPUTABLE`. The two base-model level charts now show measured rolling-origin spread; the
-reconciliation level chart remains holdout-only because reconciled fold arrays were not retained.
+**BAKE-2, shared adapters and process isolation: complete.** NeuralForecast 3.2.0 provides DLinear,
+N-HiTS, and PatchTST. MambaSSM uses mambapy 1.2.0 through one custom NeuralForecast adapter. It is a
+pure-PyTorch reimplementation, not the authors' `mamba_ssm` CUDA kernel. Each model, seed, and fold
+runs in a fresh process. The measured sandbox device is CPU because MPS is unavailable.
 
-**VIZ-3, missing and stale figure gate: implemented and correctly blocking.** A fresh render first
-reported all four old PNGs stale and the new PNG missing. After regeneration, all five files matched
-byte for byte. Independent review then found that the new ignored PNG was not in the Git index, so
-the gate now also checks trackedness. `.gitignore` explicitly allowlists the five published figures.
+**BAKE-3, search: complete.** Optuna completed 32 configurations, eight per deep model, with two
+fixed seeds per configuration. `reports/deep_search_leaderboard.json` records every completed
+configuration, both seed scores, uncertainty, Optuna importance, parameter count, time, RSS, and
+the full best parameters. Two failed Mamba trial attempts remain visible: one stale interrupted
+trial and one measured memory-floor refusal.
 
-**After gate before the trackedness review:** `UV_CACHE_DIR=/private/tmp/hf-uv-cache
-MPLCONFIGDIR=/private/tmp/hf-mpl-cache make verify` passed ruff, format, strict mypy, 208 tests in
-46.97 seconds, generated tables, and five fresh-render comparisons.
+**BAKE-4, final bakeoff: complete.** SeasonalNaive, LightGBM direct, DLinear, N-HiTS, PatchTST,
+and MambaSSM completed three seeds, five evaluation windows, all 12 hierarchy levels, and the
+existing reconciliation protocol. The archive contains 1,080 base metric rows. The runner
+enforced at least 25 percent system memory free, trained one model at a time, and checkpointed
+reconciliation after every fold.
 
-**Current after gate:** after path-scoped staging of the two new paths, the full command passes
-ruff, formatting, strict mypy, 211 tests in 44.55 seconds, generated-table drift, and five
-fresh-render comparisons. The README tree check also passes.
+**BAKE-5, generated publication: complete.** A dedicated architecture measurement JSONL keeps
+raw evidence separate from the compact 98,807-byte summary. The exporter generates JSON and CSV
+leaderboards, three finding-led figures, and marked sections in README and `reports/RESULTS.md`.
+The docs workflow reruns both renderers and fails on drift.
 
-**BLOCKED:** local commit creation fails with `fatal: Unable to create '.git/index.lock':
-Operation not permitted`. The two new files are staged, but this workspace cannot complete the
-requested commit. No project file can repair that permission.
+**Measured answer:** LightGBM direct ranks first at 0.657309 rolling WRMSSE, with temporal fold
+standard deviation 0.068625 and seed standard deviation 0.003691. SeasonalNaive ranks second at
+0.925621. DLinear is the best deep entrant at 0.996494. No deep model beats LightGBM at any
+hierarchy level beyond the preregistered combined fold-spread threshold. BottomUp, MinT OLS, and
+MinT structural WLS all preserve the complete model ranking.
 
-**NEXT ACTION:** in a Git-writable session, path-scope the remaining reviewed files and create the
-requested local commits with Armando Gonzalez as author. Then rerun:
+**Compute reading:** LightGBM has 19,200 counted leaf values, mean fit time 36.471 seconds per
+fold, and maximum process RSS 4.990 GB. DLinear has 4,760 parameters, mean fit time 2.004 seconds,
+and maximum process RSS 4.936 GB. MambaSSM has 3,148 parameters, mean fit time 21.737 seconds,
+and maximum process RSS 4.941 GB. These are process-wide RSS measurements, not isolated model
+allocations.
 
-```bash
-UV_CACHE_DIR=/private/tmp/hf-uv-cache MPLCONFIGDIR=/private/tmp/hf-mpl-cache make verify
-UV_CACHE_DIR=/private/tmp/hf-uv-cache uv run python scripts/check_tree.py --check
-```
+**Search reading:** 32 configurations completed, eight per deep model and two seeds per
+configuration. DLinear's winner-runner gap is 0.038585 versus combined seed noise 0.038206.
+MambaSSM's gap is 0.199909 versus 0.108618. N-HiTS and PatchTST are not separated from their
+runner-up beyond seed noise.
 
-Inspect author metadata and do not push.
+**RED and GREEN evidence:**
 
-The authoritative task contract and RED or GREEN commands are in
-[`docs/specs/visual-story.md`](specs/visual-story.md).
+- Registry and tracking: 12 focused failures before implementation, then 12 passes.
+- Deep adapters: 3 focused failures before implementation, then 3 passes.
+- Instrumentation: 5 focused failures before implementation, then passes.
+- Memory guard: import failure before implementation, then passes.
+- Search: 4 focused failures before implementation, then passes.
+- Orchestrator: 3 focused failures before implementation, then passes.
+- Publication exporter: module import failure before implementation, then 3 passes.
+- Measurement archive: module import failure before implementation, then 1 pass.
+- Reconciliation and publication focus before final runs: 38 passes.
+- Final archive and compact-publication regression: 15 passes.
+
+**BLOCKED:** none.
+
+**NEXT ACTION:** owner reviews the working tree and generated figures, then decides whether to
+commit the completed slice. Codex must not create that commit.
+
+**Working-tree inventory for owner review**
+
+Modified:
+
+- `.github/workflows/docs-drift.yml`, `.gitignore`, `Makefile`, `README.md`, `pyproject.toml`,
+  `uv.lock`
+- `backtest/engine.py`, `models/baselines.py`, `models/gbm.py`, `models/protocols.py`,
+  `models/registry.py`, `reconciliation/run.py`
+- `utils/resources.py`, `utils/run_meta.py`
+- `scripts/capture_screenshots.py`, `scripts/check_results_table.py`, `scripts/check_tree.py`
+- `tests/reconciliation/test_run_behavior.py`, `tests/scripts/test_capture_screenshots.py`,
+  `tests/scripts/test_check_results_table.py`, `tests/utils/test_resources.py`
+- `docs/PROGRESS.md`, `docs/ports.example.md`, `reports/RESULTS.md`
+- `reports/compute.jsonl`, `reports/metrics.jsonl`, `reports/reconciliation.jsonl`
+- `reports/figures/fold_spread.png`, `reports/figures/gbm_vs_baseline_by_level.png`,
+  `reports/figures/reconciliation_by_level.png`, `reports/figures/reconciliation_delta.png`,
+  `reports/figures/results_by_level.png`
+
+Created:
+
+- `04_train_deep.py`
+- `cfg/deep_best.json`, `cfg/model_registry.py`, `cfg/model_registry.yaml`
+- `docs/SPEC.md`, `docs/adr/0015-registry-tracking-and-process-isolation-for-deep-bakeoff.md`,
+  `docs/bakeoff-status.html`
+- `models/deep.py`, `utils/tracking.py`
+- `scripts/archive_architecture_measurements.py`, `scripts/export_architecture_bakeoff.py`,
+  `scripts/run_architecture_bakeoff.py`, `scripts/run_deep_search.py`
+- `reports/architecture_bakeoff_leaderboard.csv`,
+  `reports/architecture_bakeoff_leaderboard.json`,
+  `reports/architecture_bakeoff_measurements.jsonl`, `reports/deep_search_leaderboard.json`
+- `reports/figures/architecture_bakeoff_by_level.png`,
+  `reports/figures/architecture_reconciliation.png`, `reports/figures/architecture_search.png`
+- `tests/backtest/test_experiment_instrumentation.py`, `tests/models/test_deep_registry.py`,
+  `tests/models/test_deep_subprocess.py`
+- `tests/scripts/test_architecture_bakeoff.py`,
+  `tests/scripts/test_archive_architecture_measurements.py`, `tests/scripts/test_deep_search.py`,
+  `tests/scripts/test_export_architecture_bakeoff.py`
+- `tests/utils/test_tracking.py`
 
 ---
 
@@ -119,11 +180,6 @@ renderer refuses them.
 
 ## 2. Not implemented
 
-- **The neural stage.** `models/deep.py`, a `04_train_deep.py` entrypoint and a device
-  benchmark do not exist. `models/registry.load_all_models()` already tolerates the absent
-  module, and `set_seed(..., include_torch=True)` exists for whoever picks it up. That stage
-  must run in its own process: see ADR 0012. Every unmeasured N-HiTS cell carries that reason,
-  never a guess.
 - **The zero-shot foundation-model stage.** `models/foundation.py`, a `07_zeroshot.py`
   entrypoint and `metrics/pinball.py` do not exist. The optional dependency is declared under
   `[project.optional-dependencies] foundation` and is not installed by default.
@@ -141,8 +197,6 @@ renderer refuses them.
 - **Price rank within department.** `features/prices.py` ships price level, price momentum and
   weeks-since-change. The within-department daily rank over the 47.7 M-row price table costs
   more than the feature is worth at this budget.
-- **No hyperparameter search.** `_params()` cross-products a dict-of-lists at runtime, but only
-  one point per parameter is configured in `cfg/hp_*.json`.
 - **No test for engine restart.** The engine is restartable through per-fold `done.json`
   markers and the behaviour was checked by hand, but no automated test proves that
   resume-from-fold-2 equals a straight-through run.
@@ -157,43 +211,61 @@ renderer refuses them.
 
 Ranked by how much they should worry a reader.
 
-1. **The reconciliation table covers `fold_4` and the holdout only**, and 5 of the 11 base
-   models. Running 11 models x 5 folds x 7 methods did not fit the compute budget. Every row
-   present is real; the table is narrower than planned.
-2. **Reconciliation WRMSSE for folds other than the Table 3 base model is marked NOT
-   RECOMPUTABLE.** Base forecasts were saved as float32 arrays and could be rescored with
-   origin-local weights; reconciled forecasts were not saved, so 408 legacy reconciliation
-   level rows are retained for audit and are not rendered as corrected results. Structural
-   coherence and refusal evidence remains valid because it does not consume evaluation weights.
-3. **`MinT(shrink)` fails on a library shape error, not on memory.** The published note carries
+1. **The deep entrants and LightGBM do not use feature-matched inputs.** Deep models consume
+   target history only; LightGBM retains the repository's calendar, price, and lag features.
+   This is an end-to-end forecaster comparison, not an architecture-only ablation.
+2. **Three final seeds and four rolling folds leave wide uncertainty for neural models.**
+   DLinear's rolling 95 percent interval is 0.924472 to 1.068516, and MambaSSM's is 1.271081 to
+   1.793817. The comparison still separates every deep model from LightGBM at every level under
+   the preregistered fold-spread rule, but it does not estimate performance on other datasets or
+   longer budgets.
+3. **Variance-weighted MinT is incomplete or unstable.** Fold 2 covariance estimates were not
+   positive definite for LightGBM, and measured solves on later folds could be slow and degrade
+   WRMSSE. It remains in `reports/reconciliation.jsonl` but is excluded from the complete-method
+   ranking.
+4. **TopDown and MiddleOut remain inapplicable.** M5 is cross-classified rather than a strict
+   tree, and the library refusals are published instead of converted to invented measurements.
+5. **The neural speed comparison is CPU-only.** MPS was unavailable in the sandbox.
+   MambaSSM uses mambapy, not the fused CUDA reference implementation, so the measured runtime
+   does not test published `mamba_ssm` speed claims.
+
+Inherited limitations outside the completed architecture slice:
+
+6. **The legacy general-model reconciliation table covers `fold_4` and the holdout only**, and
+   5 of the 11 pre-bakeoff base models. The new six-model architecture section separately covers
+   all five windows and all three seeds.
+7. **Legacy reconciliation WRMSSE for folds other than the old Table 3 base model is marked NOT
+   RECOMPUTABLE.** The new architecture archive does not share this limitation; every complete
+   method is recomputed from saved final forecasts.
+8. **`MinT(shrink)` fails on a library shape error, not on memory.** The published note carries
    `ValueError: all the input arrays must have same number of dimensions...` after about 9.0
    minutes. Whether that is a `hierarchicalforecast` bug, a wrong argument shape here, or a
    consequence of the 28-column residual sample was not determined. ADR 0005 records the
    full-hierarchy shrinkage estimate as **unmeasured**, which is accurate, but the reason is
    less well characterised than it should be.
-4. **Reconciliation residuals come from a 28-column window**, the preceding fold's
+9. **Reconciliation residuals come from a 28-column window**, the preceding fold's
    out-of-sample errors. That is thin for a variance estimate. Concatenating several preceding
    folds is the obvious next step.
-5. **The all-zeros WRMSSE (5.3907) is high.** RMSSE for an all-zeros forecast is
+10. **The all-zeros WRMSSE (5.3907) is high.** RMSSE for an all-zeros forecast is
    `sqrt(mean(y^2)/scale)`, so 5.39 is plausible when a series' mean squared level greatly
    exceeds its mean squared difference, and it is consistent across all five splits
    (5.3152 ± 0.0888). The expected value was not derived independently.
-6. **`peak_rss_gb` is process-wide**, so the baseline models appear to use 5.5 GB. That is the
+11. **`peak_rss_gb` is process-wide**, so the baseline models appear to use 5.5 GB. That is the
    scoring context the engine already holds, not the model's own footprint. The table caption
    says so, but the column still misleads at a glance.
-7. **Coverage is reported, not gated.** `--cov-fail-under=80` is not in the CI test step,
+12. **Coverage is reported, not gated.** `--cov-fail-under=80` is not in the CI test step,
    because the tests needing the full M5 panel skip on the runner and drag measured coverage
    below the threshold for reasons unrelated to test quality. `fail_under = 80` remains in
    `[tool.coverage.report]`.
-8. **The holdout is the M5 private-leaderboard window**, which the community has collectively
+13. **The holdout is the M5 private-leaderboard window**, which the community has collectively
    seen. The score is comparable to that leaderboard but is not an out-of-time result relative
    to the literature.
-9. **Diagram geometry is gated but has never returned a PASS on this machine.**
+14. **Diagram geometry is gated but has never returned a PASS on this machine.**
    `scripts/check_diagram_text.py` and `make diagrams-check` are wired into the docs-drift
    workflow. On the development machine Mermaid CLI cannot initialise Chromium, so no
    rendered geometry PASS is claimed and no SVG export is committed. The 22 diagram sources
    were audited to carry the required top-level `htmlLabels: false` directive.
-10. **Figure byte drift is a local reproducibility gate.** PNG bytes can vary with fonts or
+15. **Figure byte drift is a local reproducibility gate.** PNG bytes can vary with fonts or
     Matplotlib builds across operating systems. The check is intentionally kept out of the
     cross-platform workflow until rendering runs in one canonical environment.
 
@@ -204,18 +276,24 @@ Ranked by how much they should worry a reader.
 | Check | Status |
 |---|---|
 | `ruff check .` | PASS, zero errors, zero undocumented suppressions |
-| `ruff format --check .` | PASS, 108 files |
+| `ruff format --check .` | PASS, 127 files |
 | `mypy --strict hierarchy metrics reconciliation models/protocols.py` | PASS, 15 files |
-| `pytest -q --cov` | PASS, 201 passed in 260.6 s, measured coverage 82.58% |
+| `pytest -q` | PASS, 254 passed in 50.37 s |
+| `scripts/check_results_table.py --check` | PASS, canonical tables match the general metrics plus bounded architecture archive |
+| `scripts/export_architecture_bakeoff.py --check` | PASS, JSON, CSV, three figures, README, and results prose are byte-reproducible |
+| `make figures-check` | PASS, all 5 legacy figures match fresh renders |
+| Architecture figure visual QA | PASS, all 3 inspected at original resolution |
+| `scripts/check_tree.py --check` | PASS, README tree includes tracked and visible non-ignored files |
+| `uv sync --locked --offline` | PASS, 195 packages resolved and 157 checked |
+| U+2014 scan | PASS, no matches outside ignored raw and environment directories |
+| Artifact bounds | PASS, 1,080 base rows, 108 figure reconciliation rows, 98,804-byte summary, 477,759-byte archive |
 | Weight parity, 42,840 rows | PASS, `max abs diff 5.000e-13` |
 | Leakage sentinel, all 5 cutoffs | PASS, all 30 feature columns bit-identical |
 | `metrics.jsonl` byte-identical across two cold runs | PASS (`diff -q`, no output) |
-| `scripts/check_results_table.py --check` | PASS |
 | Anti-fabrication negative control | PASS, an edited table digit fails the check |
 | Renderer refusal of fixture rows | PASS, synthetic rows and both bypass flags rejected |
-| `scripts/check_tree.py --check` | PASS, README tree matches `git ls-files` |
 | `tests/test_repo_text.py` em dash guard | PASS, verified by injecting one and watching it fail |
-| `bash scripts/verify_fresh_clone.sh` | PASS, "fresh clone reproduces the documented quickstart": `uv sync --locked`, `make all-synthetic`, artifact checks, AllZeros-is-worst calibration, synthetic weight parity, renderer refusal, empty `data/sample` index, no tracked scaffolding, then 133 passed and 31 skipped in 465.0 s. The 31 skips need the local M5 download and each states that reason |
+| `bash scripts/verify_fresh_clone.sh` for this slice | NOT RUN. By design it clones committed HEAD, so the owner-authorized uncommitted working tree would be excluded and a pass would be misleading. The last committed-HEAD run passed; CI will exercise the new tree after owner review and commit |
 | `docker build` plus the container synthetic run | PASS from a throwaway clone of committed HEAD: build succeeds and `docker run --rm -e FORECAST_ACCELERATOR=cpu <image> make all-synthetic` exits 0 through all four stages, with synthetic WRMSSE matching the host-side run to four decimals |
 | Model protocol conformance | PASS, 43 passed; both LightGBM rows are really fitted against the synthetic fixture, so the determinism test covers all 13 registered models |
 | Conformance without the ignored fixture artifacts | PASS, 43 passed with `data/synthetic/weights.parquet` and `summing_matrix.npz` moved away, confirming the suite depends only on the seven committed fixture files |
@@ -227,6 +305,43 @@ Ranked by how much they should worry a reader.
 ---
 
 ## 5. Measured numbers and the config that produced them
+
+**Architecture bakeoff (`cfg/workflow_m5_full.yaml`, `cfg/model_registry.yaml`,
+`cfg/deep_best.json`; seeds 1337, 2027, 4099; CPU fallback)**
+
+Regenerate the summary and all three figures:
+
+```bash
+UV_CACHE_DIR=/private/tmp/hf-uv-cache MPLCONFIGDIR=/private/tmp/hf-mpl-cache \
+  uv run --frozen python scripts/export_architecture_bakeoff.py
+```
+
+Inspect the exact full-precision ranking:
+
+```bash
+jq '.models | with_entries(.value = {
+  rolling: .value.rolling,
+  holdout: .value.holdout,
+  compute: .value.compute
+})' reports/architecture_bakeoff_leaderboard.json
+```
+
+| Model | rolling WRMSSE | fold SD | seed SD | holdout WRMSSE | parameters | mean fit/fold (s) | max RSS (GB) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LightGBM-Tweedie (direct) | **0.657309** | 0.068625 | 0.003691 | 0.648742 | 19,200 | 36.471 | 4.990 |
+| SeasonalNaive(7) | 0.925621 | 0.067304 | 0.000000 | 0.847017 | 0 | 0.000 | 2.103 |
+| DLinear | 0.996494 | 0.055629 | 0.028993 | 0.846098 | 4,760 | 2.004 | 4.936 |
+| PatchTST | 1.164335 | 0.042215 | 0.028407 | 1.013473 | 20,636 | 3.030 | 5.093 |
+| N-HiTS | 1.317089 | 0.045669 | 0.059417 | 1.316550 | 713,261 | 2.725 | 5.236 |
+| MambaSSM | 1.532449 | 0.068209 | 0.105215 | 1.399808 | 3,148 | 21.737 | 4.941 |
+
+Rolling confidence intervals are 95 percent t intervals across three seed-level four-fold means.
+Fold SD is computed separately across the four temporal fold means. MambaSSM is
+`mambapy==1.2.0`, a pure-PyTorch reimplementation, not the authors' `mamba_ssm` CUDA kernel.
+No speed claim about the reference CUDA kernel is supported. MPS was unavailable in the sandbox,
+so every row records the measured CPU fallback.
+
+**Historical repository measurements before the multi-seed architecture slice**
 
 **Data (stage 00: 17.9 s wall, 1.70 GB peak RSS)**
 `rows 59,181,090 · total_units 66,927,173 · zero_rate 0.6800 · 30,490 series · d_1..d_1941`

@@ -21,6 +21,7 @@ and a test greps for them.
 
 from __future__ import annotations
 
+import importlib.metadata
 import sys
 from typing import Any
 
@@ -100,6 +101,35 @@ class _LightGBMBase:
     def device(self) -> str:
         """CPU by construction: no Metal backend exists for LightGBM on macOS arm64."""
         return "cpu"
+
+    @property
+    def family(self) -> str:
+        """Published architecture family."""
+        return "gradient boosting"
+
+    @property
+    def library(self) -> str:
+        """Implementation library and exact installed version."""
+        return f"lightgbm {importlib.metadata.version('lightgbm')}"
+
+    @property
+    def implementation_note(self) -> str:
+        """Capacity-count convention and hardware backend."""
+        return "CPU-only global booster; parameter_count is the exact number of leaf values."
+
+    @property
+    def parameter_count(self) -> int:
+        """Exact number of learned leaf output values across all trees."""
+        if self._booster is None:
+            msg = f"{self._name}: fit() must be called before parameter_count"
+            raise RuntimeError(msg)
+        tree_info = self._booster.dump_model()["tree_info"]
+        return sum(int(tree["num_leaves"]) for tree in tree_info)
+
+    @property
+    def resolved_params(self) -> dict[str, Any]:
+        """Complete resolved LightGBM configuration."""
+        return self._params()
 
     def bind_context(self, ctx: Any) -> None:
         """Inject the feature-building context (config, items, ids).

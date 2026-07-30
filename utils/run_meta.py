@@ -31,6 +31,9 @@ _TRACKED_LIBS = (
     "lightgbm",
     "torch",
     "pytorch-lightning",
+    "mambapy",
+    "mlflow",
+    "optuna",
 )
 
 

@@ -30,6 +30,9 @@ jobs:
       - name: Regenerate every table and fail on any diff
         run: uv run python scripts/check_results_table.py --check
 
+      - name: Regenerate the architecture leaderboard, figures, and prose
+        run: uv run python scripts/export_architecture_bakeoff.py --check
+
       - name: Prove the gate bites (edit a digit, expect failure)
         run: |
           cp README.md /tmp/README.orig
