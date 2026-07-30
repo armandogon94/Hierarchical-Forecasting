@@ -95,10 +95,10 @@ the wrong window. A verification that can only ever pass verifies nothing.
 | ADIDA | intermittent | none | 0.9485 | 1.0873 ± 0.0305 | +0.1015 | 13.8 | 0.0 | 2.00 | cpu |
 | IMAPA | intermittent | none | 0.9544 | 1.0879 ± 0.0323 | +0.1074 | 18.8 | 0.0 | 2.58 | cpu |
 | TSB | intermittent | none | 0.9969 | 1.0984 ± 0.0346 | +0.1499 | 11.2 | 0.0 | 2.74 | cpu |
-| AutoETS | classical | none |  | |  | |  | | *not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
+| AutoETS | classical | none | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no holdout score | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not applicable: no full-panel run |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
 | LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
-| N-HiTS | neural | none |  | |  | |  | | *not run: the neural stage is not implemented; see docs/PROGRESS.md* |
+| N-HiTS | neural | none | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: no holdout score | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not applicable: no full-panel run |
 <!-- /TABLE:headline -->
 
 ### Why each model ranked where it did
@@ -177,15 +177,31 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
-| base (unreconciled) | full (42,840) |  | 0.6519 |  | 0.4030 | 0.9054 |  |  |
+| base (unreconciled) | full (42,840) | not measured: base residual was not recorded | 0.6519 | reference, not a measurement | 0.4030 | 0.9054 | not applicable: no reconciliation solve | not measured: no standalone reconciliation process |
 | BottomUp | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.0 | 2.59 |
-| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 1.0 | 0.00 |
-| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.8 | 0.00 |
+| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 1.0 | not measured: failed method has no process RSS measurement |
+| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 0.8 | not measured: failed method has no process RSS measurement |
 | MinT(ols) | full (42,840) | 0.0e+00 | 0.6549 | +0.0030 | 0.4030 | 0.9396 | 1.8 | 2.63 |
 | MinT(wls_struct) | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.4 | 2.63 |
 | MinT(wls_var) | full (42,840) | 0.0e+00 | 0.6566 | +0.0047 | 0.4079 | 0.9116 | 335.6 | 2.64 |
-| MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.0 | 0.00 |
+| MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 0.0 | not measured: failed method has no process RSS measurement |
 <!-- /TABLE:reconciliation -->
+
+<img src="figures/reconciliation_delta.png" width="820" alt="Every runnable direct LightGBM reconciler has a recorded zero coherence residual, while none improves holdout WRMSSE.">
+
+<sub>This pairs the holdout WRMSSE delta with the recorded maximum coherence residual for all four
+runnable methods on the Table 3 base model. Every residual is `0.0e+00` at the stored artifact
+precision, while every accuracy delta is at or above the unreconciled reference.
+**What this does not support:** the base residual before reconciliation was not recorded, and this repository did
+not produce independent aggregate-level forecasts whose additivity could be tested.</sub>
+
+<img src="figures/reconciliation_by_level.png" width="820" alt="MinT OLS adds its largest direct LightGBM holdout RMSSE increase at the item by store level, while BottomUp and structural WLS are exact no-ops.">
+
+<sub>This shows each valid direct LightGBM holdout per-level RMSSE delta against the unreconciled
+base. `BottomUp` and `MinT(wls_struct)` overlap at zero; `MinT(ols)` adds its largest error at
+item by store, and `MinT(wls_var)` raises the headline score. **What this does not support:**
+reconciled fold spread is not available because the saved reconciled arrays were not retained;
+legacy fold rows marked `NOT RECOMPUTABLE` are deliberately excluded.</sub>
 
 Table 3 publishes the rerun holdout measurements for its named base model. The generated Key
 Findings bullet reads the same model and fold, so unavailable rows for other base models cannot
@@ -217,10 +233,11 @@ adding-up constraint by construction. So:
 Every reconciled forecast that *did* run satisfies `‖S·ỹ_bottom − ỹ_agg‖∞ < 1e-6`, asserted in
 production code at runtime for every model × method combination, not only in tests.
 
-**The answer to the research question is therefore: no, and the "cost of coherence" is zero
-here, because coherence was free.** Forecast at the bottom level and aggregate, and you get
-coherence for nothing. Reconciliation earns its compute only when base forecasts are produced
-*independently at each level*, which is a different architecture from the one that wins.
+**The answer to the measured research question is therefore: reconciliation does not improve
+the already-coherent base here.** Forecast at the bottom level and aggregate, and coherence is
+free. `BottomUp` and `MinT(wls_struct)` leave accuracy unchanged; the other measured MinTrace
+variants add holdout error. This experiment does not answer whether independently forecast
+aggregate levels would benefit, because that architecture was not implemented.
 
 ---
 
@@ -232,17 +249,18 @@ the repo it replaces published a fabricated one.
 1. **The entire intermittent-demand family loses to a 7-day seasonal naive.** Croston (Classic,
    SBA, Optimized), ADIDA, IMAPA and TSB were designed for exactly this regime and all of them
    are worse, at every fold and on the holdout. Exact deltas in Table 1.
-2. **Reconciliation WRMSSE is not recomputable from the saved evidence.** `BottomUp` remains an
-   exact structural no-op; no origin-weight-correct MinTrace delta is published.
+2. **Four-fold reconciliation spread is not recomputable from the saved evidence.** Table 3 uses
+   the valid rerun holdout rows for its named base model. Reconciled arrays for the four rolling
+   folds were not retained, so no reconciled mean, standard deviation, or confidence interval is
+   published.
 3. **Recursive multi-step is much worse than direct**, with the same booster and the same
    features.
 4. **Two of the six requested reconcilers cannot be run on this data at all**, for a
    mathematical reason rather than an engineering one.
-5. **`MinT(shrink)` and `AutoETS` were not run**, each with its measured wall (14.7 GB and
-   ≈2.9 h respectively). Neither is claimed to be worse: they are **unmeasured**, which is a
-   different statement.
-6. **No neural row.** The N-HiTS stage is not implemented. The cell is empty rather than
-   estimated.
+5. **`MinT(shrink)` did not produce a forecast, and AutoETS has no full-panel metric artifact.**
+   Neither is claimed to be worse: they are **unmeasured**, which is a different statement.
+6. **No neural measurement.** The N-HiTS stage is not implemented. Each unmeasured table cell
+   carries that reason rather than an estimate.
 
 ---
 
@@ -251,9 +269,9 @@ the repo it replaces published a fabricated one.
 <!-- TABLE:compute -->
 | Stage | Command | Wall (s) | Peak RSS (GB) | Device | p50 ms/series | USD |
 |---|---|---|---|---|---|---|
-| download m5.zip (48 MB) | `make data` | 3.4 |  | cpu |  | $0.00 |
-| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu |  | $0.00 |
-| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu |  | $0.00 |
+| download m5.zip (48 MB) | `make data` | 3.4 | not measured: downloader did not record peak RSS | cpu | not applicable: no per-series inference | $0.00 |
+| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu | not applicable: no per-series inference | $0.00 |
+| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu | not applicable: no per-series inference | $0.00 |
 | fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
 | fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
 | fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |

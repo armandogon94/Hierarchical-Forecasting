@@ -27,7 +27,9 @@ COLLAPSE = {"docs/adr", "docs/diagrams", "reports/figures", "data/synthetic", ".
 ANNOTATIONS: dict[str, str] = {
     "README.md": "single narrative entrypoint; every table is GENERATED",
     "LICENSE": "MIT + NOTE: code only, not the M5 data",
-    "Makefile": "setup|data|hierarchy|backtest|gbm|reconcile|report|figures|test|verify|all",
+    "Makefile": (
+        "setup|data|hierarchy|backtest|gbm|reconcile|report|figures|figures-check|test|verify|all"
+    ),
     "pyproject.toml": "uv-managed, requires-python >=3.12, ruff+mypy+pytest config",
     "uv.lock": "committed exact resolution",
     ".python-version": "3.12",

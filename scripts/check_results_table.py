@@ -72,11 +72,13 @@ FAMILY = {
     "N-HiTS": "neural",
 }
 
-# Rows that are absent for a MEASURED reason. The reason is the content.
+# Rows that are absent for a documented reason. No full-panel metric artifact exists.
 NOT_RUN: dict[str, str] = {
-    "AutoETS": "not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, "
-    "7× the 25-min stage budget",
-    "N-HiTS": "not run: the neural stage is not implemented; see docs/PROGRESS.md",
+    "AutoETS": (
+        "no full-panel metric artifact; the stage was skipped after its timing probe exceeded "
+        "the stage budget"
+    ),
+    "N-HiTS": "the neural stage is not implemented; see docs/PROGRESS.md",
 }
 
 LEVEL_NAMES = {
@@ -179,11 +181,12 @@ def table_headline(rows: list[dict[str, Any]], comp: dict[tuple[str, str], dict]
     ]
     for model in ROW_ORDER:
         if model not in h:
-            reason = NOT_RUN.get(model, "not run")
+            reason = NOT_RUN.get(model, "no metric artifact exists")
+            status = f"not measured: {reason}"
             out.append(
-                f"| {model} | {FAMILY.get(model, '')} | none | | | | | | | *{reason}* |".replace(
-                    "| |", "|  |"
-                )
+                f"| {model} | {FAMILY.get(model, '')} | none | {status} | {status} "
+                f"| not measured: no holdout score | {status} | {status} | {status} "
+                "| not applicable: no full-panel run |"
             )
             continue
         folds = h[model]
@@ -275,26 +278,44 @@ def table_reconciliation(path: Path, rows: list[dict[str, Any]]) -> str:
         "| Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base "
         "| Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |",
         "|---|---|---|---|---|---|---|---|---|",
-        f"| base (unreconciled) | full (42,840) |  | {_fmt(base_w)} |  "
-        f"| {_fmt(base_pl.get(1))} | {_fmt(base_pl.get(12))} |  |  |",
+        f"| base (unreconciled) | full (42,840) "
+        f"| not measured: base residual was not recorded | {_fmt(base_w)} "
+        f"| reference, not a measurement | {_fmt(base_pl.get(1))} "
+        f"| {_fmt(base_pl.get(12))} | not applicable: no reconciliation solve "
+        "| not measured: no standalone reconciliation process |",
     ]
     for name in order[1:]:
         r = byname.get(name)
         if r is None:
-            out.append(f"| {name} | | | | | | | | |")
+            reason = "not measured: no report row exists"
+            out.append(
+                f"| {name} | {reason} | {reason} | {reason} | {reason} "
+                f"| {reason} | {reason} | {reason} | {reason} |"
+            )
             continue
         if name in not_recomputable:
+            reason = f"not measured: {not_recomputable[name]}"
+            coherence = reason if r.get("coherence") is None else f"{float(r['coherence']):.1e}"
             out.append(
                 f"| {name} | **NOT RECOMPUTABLE**: {not_recomputable[name]} "
-                f"| | | | | | {_fmt(r.get('solve_s'), 1)} "
+                f"| {coherence} | {reason} | {reason} | {reason} | {reason} "
+                f"| {_fmt(r.get('solve_s'), 1)} "
                 f"| {_fmt(r.get('peak_rss_gb'), 2)} |"
+            )
+            continue
+        if r.get("scope") == "not applicable" or r.get("wrmsse") is None:
+            reason = "not measured: method did not produce a forecast"
+            note = f" {r['note'][:70]}" if r.get("note") else ""
+            out.append(
+                f"| {name} | {r['scope']}{note} | {reason} | {reason} | {reason} "
+                f"| {reason} | {reason} | {_fmt(r.get('solve_s'), 1)} "
+                "| not measured: failed method has no process RSS measurement |"
             )
             continue
         coh = "" if r.get("coherence") is None else f"{r['coherence']:.1e}"
         d = "" if r.get("delta_vs_base") is None else f"{r['delta_vs_base']:+.4f}"
-        note = f" {r['note'][:70]}" if r.get("note") and r.get("wrmsse") is None else ""
         out.append(
-            f"| {name} | {r['scope']}{note} | {coh} | {_fmt(r.get('wrmsse'))} | {d} "
+            f"| {name} | {r['scope']} | {coh} | {_fmt(r.get('wrmsse'))} | {d} "
             f"| {_fmt(r.get('lvl1_rmsse'))} | {_fmt(r.get('lvl12_rmsse'))} "
             f"| {_fmt(r.get('solve_s'), 1)} | {_fmt(r.get('peak_rss_gb'), 2)} |"
         )
@@ -307,9 +328,13 @@ def table_compute(path: Path) -> str:
     out = [
         "| Stage | Command | Wall (s) | Peak RSS (GB) | Device | p50 ms/series | USD |",
         "|---|---|---|---|---|---|---|",
-        "| download m5.zip (48 MB) | `make data` | 3.4 |  | cpu |  | $0.00 |",
-        "| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu |  | $0.00 |",
-        "| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu |  | $0.00 |",
+        "| download m5.zip (48 MB) | `make data` | 3.4 "
+        "| not measured: downloader did not record peak RSS | cpu "
+        "| not applicable: no per-series inference | $0.00 |",
+        "| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu "
+        "| not applicable: no per-series inference | $0.00 |",
+        "| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu "
+        "| not applicable: no per-series inference | $0.00 |",
     ]
     seen: set[str] = set()
     for model in ROW_ORDER:

@@ -15,14 +15,15 @@ The tension that motivated it: a demand planner needs forecasts that **add up**.
 item×store forecasts has to equal the store forecast, which has to equal the national total, but
 every technique for enforcing that property also *changes* the numbers.
 
-**Do coherent hierarchical forecasts beat independent per-level forecasts on real intermittent retail demand, and does forcing coherence cost accuracy?**
+**When bottom-level forecasts are already coherent by construction, can reconciliation still
+improve accuracy, and where does it change error across the hierarchy?**
 
 Method: forecast at the bottom level (30,490 item×store series), aggregate through a sparse
 summing matrix, then apply the reconciler family and score all twelve levels with a
 weight-verified WRMSSE across four rolling origins plus the leaderboard-comparable holdout.
-**The finding: a global LightGBM with a Tweedie objective wins, and reconciliation is
-a measured no-op: a bottom-level model aggregated through `S` is already coherent, so there is
-nothing left for a reconciler to fix.**
+**The finding: a global LightGBM with a Tweedie objective wins, and the bottom-level forecast
+aggregated through `S` is already coherent. `BottomUp` and structural WLS are exact no-ops;
+the other runnable MinTrace variants do not improve holdout accuracy.**
 
 | | |
 |---|---|
@@ -63,28 +64,40 @@ nothing left for a reconciler to fix.**
 | ADIDA | intermittent | none | 0.9485 | 1.0873 ± 0.0305 | +0.1015 | 13.8 | 0.0 | 2.00 | cpu |
 | IMAPA | intermittent | none | 0.9544 | 1.0879 ± 0.0323 | +0.1074 | 18.8 | 0.0 | 2.58 | cpu |
 | TSB | intermittent | none | 0.9969 | 1.0984 ± 0.0346 | +0.1499 | 11.2 | 0.0 | 2.74 | cpu |
-| AutoETS | classical | none |  | |  | |  | | *not run: measured 349.0 s per 1,000 series at level 12 ⇒ ~2.9 h for all 30,490, 7× the 25-min stage budget* |
+| AutoETS | classical | none | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no holdout score | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not measured: no full-panel metric artifact; the stage was skipped after its timing probe exceeded the stage budget | not applicable: no full-panel run |
 | LightGBM-Tweedie (recursive) | gradient boosting | none | 1.2578 | 1.2364 ± 0.1899 | +0.4107 | 67.9 | 71.5 | 9.65 | cpu |
 | LightGBM-Tweedie (direct) | gradient boosting | none | 0.6519 | 0.6531 ± 0.0694 | -0.1951 | 59.0 | 4.9 | 7.65 | cpu |
-| N-HiTS | neural | none |  | |  | |  | | *not run: the neural stage is not implemented; see docs/PROGRESS.md* |
+| N-HiTS | neural | none | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: no holdout score | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not measured: the neural stage is not implemented; see docs/PROGRESS.md | not applicable: no full-panel run |
 <!-- /TABLE:headline -->
 
-<img src="reports/figures/fold_spread.png" width="820" alt="Log-scale comparison of holdout WRMSSE against the 4-fold rolling-origin mean and standard deviation for every measured model.">
+<img src="reports/figures/fold_spread.png" width="820" alt="Direct LightGBM has the lowest holdout WRMSSE and the lowest four-fold rolling-origin mean among every measured model.">
 
-<sub>The log x-axis separates the measured models while retaining AllZeros as the degenerate
-calibration reference. Seed `1337`. Reproduce with `make all`. Hardware: Apple Silicon, 10 cores (4P+6E), 32 GB
-RAM, macOS 26.5. Every model is CPU; there is no Metal backend for LightGBM on
-macOS arm64. The all-zeros row is the metric's calibration reference. `Peak RSS` is
-process-wide, so it includes the ~5 GB scoring context the engine already holds; it is not the
-model's own footprint. **For external context only: the M5 Accuracy competition winner scored
-≈0.520 WRMSSE on this identical window. `WARNING: unverified`; source: <https://www.kaggle.com/competitions/m5-forecasting-accuracy/leaderboard>. That number was not
-produced by this repository.**</sub>
+<sub>This shows the holdout point beside the mean and standard deviation across four rolling
+origins for every measured base model; the log axis retains AllZeros as the calibration reference.
+Seed `1337`; regenerate with `make figures`. Hardware: Apple Silicon, 10 cores (4P+6E), 32 GB RAM,
+macOS 26.5; every model is CPU. **What this does not support:** the four-fold standard deviation
+is not a confidence interval, and the holdout is not out of time relative to the M5 literature.
+For external context only, the M5 Accuracy competition winner scored ≈0.520 WRMSSE on this
+identical window. `WARNING: unverified`; source:
+<https://www.kaggle.com/competitions/m5-forecasting-accuracy/leaderboard>. That number was not
+produced by this repository.</sub>
 
-<img src="reports/figures/results_by_level.png" width="820" alt="Per-level weighted RMSSE across all twelve M5 aggregation levels, one line per model.">
+<img src="reports/figures/results_by_level.png" width="820" alt="Direct LightGBM has the lowest four-fold mean weighted RMSSE among the displayed models at all twelve M5 hierarchy levels.">
 
-<sub>Aggregate levels are easier than the bottom level for every model; noise averages out.
-That is exactly why WRMSSE takes the **unweighted mean over levels**: it stops a model from
-buying a good headline with level-1 accuracy alone.</sub>
+<sub>This shows the four-fold mean weighted RMSSE by level for the calibration reference and
+representative measured models; each shaded band is one standard deviation across the four rolling
+origins. Direct LightGBM is lowest at every level shown. WRMSSE takes the unweighted mean over
+levels, so a model cannot buy a headline score from one level alone.
+**What this does not support:** four folds do not define a confidence interval, and the chart
+does not isolate why accuracy changes between aggregation levels.</sub>
+
+<img src="reports/figures/gbm_vs_baseline_by_level.png" width="820" alt="Direct LightGBM has lower four-fold mean weighted RMSSE than SeasonalNaive at every hierarchy level.">
+
+<sub>This isolates direct LightGBM against the weekly seasonal baseline across all twelve levels.
+Bars show the four-fold mean, error bars show one standard deviation across rolling origins, and
+diamonds show the holdout. **What this does not support:** the chart has no reconciliation
+comparison, the standard deviation is not a confidence interval, and it does not attribute the
+gap to any individual feature or objective.</sub>
 
 ---
 
@@ -221,7 +234,7 @@ Hierarchical-Forecasting/
 ├── 05_reconcile.py                                 # shim -> reconciliation/run.py
 ├── Dockerfile
 ├── LICENSE                                         # MIT + NOTE: code only, not the M5 data
-├── Makefile                                        # setup|data|hierarchy|backtest|gbm|reconcile|report|figures|test|verify|all
+├── Makefile                                        # setup|data|hierarchy|backtest|gbm|reconcile|report|figures|figures-check|test|verify|all
 ├── README.md                                       # single narrative entrypoint; every table is GENERATED
 ├── docker-compose.yml
 ├── pyproject.toml                                  # uv-managed, requires-python >=3.12, ruff+mypy+pytest config
@@ -259,7 +272,8 @@ Hierarchical-Forecasting/
 │   ├── diagrams/  (6 files)
 │   ├── ports.example.md
 │   └── specs/
-│       └── origin-weight-rescore.md
+│       ├── origin-weight-rescore.md
+│       └── visual-story.md
 ├── features/                                       # leak-safe: every function takes an explicit cutoff_day
 │   ├── __init__.py
 │   ├── build.py
@@ -293,7 +307,7 @@ Hierarchical-Forecasting/
 │   ├── RESULTS.md
 │   ├── compute.jsonl
 │   ├── compute_sample.jsonl
-│   ├── figures/  (5 files)
+│   ├── figures/  (6 files)
 │   ├── metrics.jsonl                               # COMMITTED. Every published number comes from here.
 │   ├── metrics_sample.jsonl
 │   ├── reconciliation.jsonl
@@ -452,7 +466,8 @@ recursive multi-step variants. **Must run in its own process** because torch and
 interpreter is a measured SIGSEGV.
 
 #### Output
-Two extra model rows per fold, plus `reports/figures/gbm_vs_baseline_by_level.png`.
+Two extra model rows per fold, plus the generated
+`reports/figures/gbm_vs_baseline_by_level.png` comparison.
 
 #### Usage
 ```bash
@@ -553,20 +568,31 @@ Base model: **LightGBM-Tweedie (direct)**, holdout `d_1942…d_1969`.
 
 | Reconciler | Hierarchy scope | Coherent (‖Sŷ_b − ŷ_a‖∞) | WRMSSE ↓ | Δ vs base | Lvl 1 RMSSE | Lvl 12 RMSSE | Solve (s) | Peak RSS (GB) |
 |---|---|---|---|---|---|---|---|---|
-| base (unreconciled) | full (42,840) |  | 0.6519 |  | 0.4030 | 0.9054 |  |  |
+| base (unreconciled) | full (42,840) | not measured: base residual was not recorded | 0.6519 | reference, not a measurement | 0.4030 | 0.9054 | not applicable: no reconciliation solve | not measured: no standalone reconciliation process |
 | BottomUp | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.0 | 2.59 |
-| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str |  |  |  |  |  | 1.0 | 0.00 |
-| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s |  |  |  |  |  | 0.8 | 0.00 |
+| TopDown(fp) | not applicable ValueError: Top-down reconciliation requires strictly hierarchical str | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 1.0 | not measured: failed method has no process RSS measurement |
+| MiddleOut | not applicable ValueError: Middle out reconciliation requires strictly hierarchical s | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 0.8 | not measured: failed method has no process RSS measurement |
 | MinT(ols) | full (42,840) | 0.0e+00 | 0.6549 | +0.0030 | 0.4030 | 0.9396 | 1.8 | 2.63 |
 | MinT(wls_struct) | full (42,840) | 0.0e+00 | 0.6519 | +0.0000 | 0.4030 | 0.9054 | 0.4 | 2.63 |
 | MinT(wls_var) | full (42,840) | 0.0e+00 | 0.6566 | +0.0047 | 0.4079 | 0.9116 | 335.6 | 2.64 |
-| MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  |  |  |  |  |  | 0.0 | 0.00 |
+| MinT(shrink) | not applicable ValueError: all the input arrays must have same number of dimensions,  | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | not measured: method did not produce a forecast | 0.0 | not measured: failed method has no process RSS measurement |
 <!-- /TABLE:reconciliation -->
 
-<img src="reports/figures/reconciliation_delta.png" width="700" alt="Holdout WRMSSE delta versus the unreconciled direct LightGBM base for four applicable reconciliation methods.">
+<img src="reports/figures/reconciliation_delta.png" width="820" alt="Every runnable direct LightGBM reconciler has a recorded zero coherence residual, while none improves holdout WRMSSE.">
 
-<sub>For the Table 3 base model on the holdout, all four applicable reconcilers are at or above
-the unreconciled reference, so reconciliation produced no improvement.</sub>
+<sub>This pairs the holdout WRMSSE delta with the recorded maximum coherence residual for all four
+runnable methods on the Table 3 base model. Every residual is `0.0e+00` at the stored artifact
+precision, while every accuracy delta is at or above the unreconciled reference.
+**What this does not support:** the base residual before reconciliation was not recorded, and this repository did
+not produce independent aggregate-level forecasts whose additivity could be tested.</sub>
+
+<img src="reports/figures/reconciliation_by_level.png" width="820" alt="MinT OLS adds its largest direct LightGBM holdout RMSSE increase at the item by store level, while BottomUp and structural WLS are exact no-ops.">
+
+<sub>This shows each valid direct LightGBM holdout per-level RMSSE delta against the unreconciled
+base. `BottomUp` and `MinT(wls_struct)` overlap at zero; `MinT(ols)` adds its largest error at
+item by store, and `MinT(wls_var)` raises the headline score. **What this does not support:**
+reconciled fold spread is not available because the saved reconciled arrays were not retained;
+legacy fold rows marked `NOT RECOMPUTABLE` are deliberately excluded.</sub>
 
 ---
 
@@ -610,9 +636,9 @@ plausible-looking score. Declaring it as data keeps the key order in configurati
 <!-- TABLE:compute -->
 | Stage | Command | Wall (s) | Peak RSS (GB) | Device | p50 ms/series | USD |
 |---|---|---|---|---|---|---|
-| download m5.zip (48 MB) | `make data` | 3.4 |  | cpu |  | $0.00 |
-| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu |  | $0.00 |
-| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu |  | $0.00 |
+| download m5.zip (48 MB) | `make data` | 3.4 | not measured: downloader did not record peak RSS | cpu | not applicable: no per-series inference | $0.00 |
+| prepare (CSV→Parquet, 59,181,090 rows) | `make data` | 17.9 | 1.70 | cpu | not applicable: no per-series inference | $0.00 |
+| build hierarchy + S + weight parity | `make hierarchy` | 6.6 | 5.76 | cpu | not applicable: no per-series inference | $0.00 |
 | fit+predict AllZeros (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
 | fit+predict Naive (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
 | fit+predict SeasonalNaive(7) (mean of 5 folds) | `make backtest` | 0.0 | 5.55 | cpu | 0.0 | $0.00 |
@@ -653,7 +679,7 @@ No paid API is used anywhere in this project, so the USD column reads `$0.00` in
 ```bash
 uv run make test          # full suite
 uv run make test-fast     # skip the tests needing the full M5 panel
-uv run make verify        # lint + mypy --strict + tests + the anti-fabrication gate
+uv run make verify        # lint + strict types + tests + table and figure drift gates
 ```
 
 `mypy --strict` is green on `hierarchy/`, `metrics/`, `reconciliation/` and
@@ -673,6 +699,8 @@ undocumented suppressions. Tests mirror the source tree. Selected tests:
 
 CI runs lint + types + tests on `{ubuntu, macos-14, windows} × {3.12, 3.13}`, the synthetic
 smoke pipeline, a Docker build, repo-hygiene checks, and `scripts/verify_fresh_clone.sh`.
+The local `make verify` gate also renders all five published figures to a temporary directory and
+rejects missing, changed, or untracked images.
 
 ---
 
@@ -692,10 +720,14 @@ smoke pipeline, a Docker build, repo-hygiene checks, and `scripts/verify_fresh_c
 - **Reconciliation residuals come from a 28-column window:** the preceding fold's
   out-of-sample errors. That is thin for a variance estimate. A next step is to concatenate
   several preceding folds.
+- **No pre-reconciliation coherence residual was retained.** Base forecasts were produced at the
+  bottom level and aggregated through `S`; independent aggregate-level forecasting was not
+  implemented. The figures therefore do not claim that naive independent forecasts broke
+  additivity.
 - **No hyperparameter search beyond the committed grids** in `cfg/hp_*.json`. A larger budget
   would move the GBM number and would very likely not change the ranking conclusion.
-- **`AutoETS` is not in the table.** Measured at 349.0 s per 1,000 series, it needs ≈2.9 h for all
-  30,490, or 7× the 25-minute stage budget.
+- **`AutoETS` has no measured full-panel metrics.** Its table row states that the stage was skipped
+  after a timing probe exceeded the stage budget; no extrapolated full-panel runtime is published.
 - **Price rank within department is not implemented.** `features/prices.py` ships price level,
   momentum and weeks-since-change; the within-department rank over a 47.7 M-row daily price
   table costs more than the feature is worth at this budget.

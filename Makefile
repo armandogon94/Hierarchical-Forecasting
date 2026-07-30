@@ -22,7 +22,7 @@ export FORECAST_ACCELERATOR ?= cpu
 export PYTORCH_ENABLE_MPS_FALLBACK ?= 1
 
 .PHONY: help setup data sample synthetic hierarchy backtest classical gbm reconcile \
-        report figures diagrams diagrams-check test test-fast lint format types verify all \
+        report figures figures-check diagrams diagrams-check test test-fast lint format types verify all \
         all-sample all-synthetic \
         clean-raw clean-runs
 
@@ -72,6 +72,9 @@ report:  ## Regenerate every table in README.md and reports/RESULTS.md
 figures:  ## Regenerate every committed figure from reports/metrics.jsonl
 	$(PY) scripts/capture_screenshots.py
 
+figures-check:  ## Fail when a committed figure is missing or differs from a fresh render
+	$(PY) scripts/capture_screenshots.py --check
+
 diagrams:  ## Render every committed Mermaid SVG
 	@for source in docs/diagrams/*.mmd; do \
 	  svg="$${source%.mmd}.svg"; \
@@ -105,6 +108,7 @@ verify:  ## lint + types + tests + the anti-fabrication gate
 	$(MAKE) types
 	$(MAKE) test
 	$(PY) scripts/check_results_table.py --check
+	$(MAKE) figures-check
 
 # ── composites ───────────────────────────────────────────────────────────────
 

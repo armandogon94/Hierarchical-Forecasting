@@ -20,6 +20,12 @@ from scripts.check_results_table import (
 from utils.runs import append_jsonl
 
 
+def _table_row(table: str, label: str) -> list[str]:
+    """Return stripped Markdown cells for the row whose first cell matches label."""
+    row = next(line for line in table.splitlines() if line.startswith(f"| {label} |"))
+    return [cell.strip() for cell in row.strip("|").split("|")]
+
+
 @pytest.mark.parametrize("dataset", ["m5-sample", "synthetic"])
 def test_load_rows_refuses_fixture_dataset(tmp_path: Path, dataset: str) -> None:
     path = tmp_path / "metrics.jsonl"
@@ -97,7 +103,89 @@ def test_generated_timings_use_one_decimal_place(tmp_path: Path) -> None:
     table = table_compute(compute)
 
     assert "| 3.6 | 1.23 | cpu | 0.4 |" in table
-    assert "measured 349.0 s per 1,000 series" in table_headline([], {})
+    assert "not measured: no full-panel metric artifact" in table_headline([], {})
+
+
+def test_unrun_headline_models_explain_every_missing_measurement() -> None:
+    table = table_headline([], {})
+
+    for model in ("AutoETS", "N-HiTS"):
+        cells = _table_row(table, model)
+        assert len(cells) == 10
+        assert all(cells[index] for index in range(3, 10))
+        assert all("not measured:" in cells[index] for index in range(3, 9))
+        assert cells[9].startswith("not applicable:")
+
+
+def test_compute_table_explains_all_four_unavailable_stage_cells(tmp_path: Path) -> None:
+    compute = tmp_path / "compute.jsonl"
+    compute.write_text("", encoding="utf-8")
+
+    table = table_compute(compute)
+    download = _table_row(table, "download m5.zip (48 MB)")
+    prepare = _table_row(table, "prepare (CSV→Parquet, 59,181,090 rows)")
+    hierarchy = _table_row(table, "build hierarchy + S + weight parity")
+
+    assert download[3] == "not measured: downloader did not record peak RSS"
+    assert download[5] == "not applicable: no per-series inference"
+    assert prepare[5] == "not applicable: no per-series inference"
+    assert hierarchy[5] == "not applicable: no per-series inference"
+
+
+def test_reconciliation_table_explains_base_and_failed_method_cells(
+    tmp_path: Path,
+) -> None:
+    companion = tmp_path / "reconciliation.jsonl"
+    append_jsonl(
+        companion,
+        [
+            {
+                "dataset": "m5-full",
+                "model": "LightGBM-Tweedie (direct)",
+                "fold": "holdout",
+                "reconciler": "TopDown(fp)",
+                "coherence": None,
+                "wrmsse": None,
+                "delta_vs_base": None,
+                "scope": "not applicable",
+                "note": "requires a strict hierarchy",
+                "solve_s": 1.0,
+                "peak_rss_gb": 0.0,
+            }
+        ],
+    )
+    metric_rows = [
+        {
+            "dataset": "m5-full",
+            "model": "LightGBM-Tweedie (direct)",
+            "fold": "holdout",
+            "reconciler": "none",
+            "level": 1,
+            "rmsse": 0.4,
+            "wrmsse": 0.65,
+        },
+        {
+            "dataset": "m5-full",
+            "model": "LightGBM-Tweedie (direct)",
+            "fold": "holdout",
+            "reconciler": "none",
+            "level": 12,
+            "rmsse": 0.9,
+            "wrmsse": 0.65,
+        },
+    ]
+
+    table = table_reconciliation(companion, metric_rows)
+    base = _table_row(table, "base (unreconciled)")
+    failed = _table_row(table, "TopDown(fp)")
+
+    assert base[2] == "not measured: base residual was not recorded"
+    assert base[4] == "reference, not a measurement"
+    assert base[7] == "not applicable: no reconciliation solve"
+    assert base[8] == "not measured: no standalone reconciliation process"
+    assert all(failed[index].startswith("not measured:") for index in range(2, 7))
+    assert failed[7] == "1.0"
+    assert failed[8] == "not measured: failed method has no process RSS measurement"
 
 
 def test_reconciliation_finding_uses_four_decimal_metrics(tmp_path: Path) -> None:
